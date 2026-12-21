@@ -26,7 +26,7 @@
 - Root `Tools/gen_buffs.py` — compatibility wrapper to `Mod/Tools/gen_buffs.py`.
 - Tests fixtures: `Tests/Fixtures/`.
 - Base game reference: `7dtd_kit/` read-only.
-- Root `Source/` удалён из `main`; не использовать его в командах, индексах или инструкциях.
+- Root `Source/` не входит в актуальное дерево; проект и исходники берутся из `Mod/Source/`.
 
 ## Сборка, валидация, упаковка
 

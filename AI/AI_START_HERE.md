@@ -7,7 +7,7 @@
 3. Прочитай `AI/PROJECT_CONTEXT.md`, `AI/DECISIONS.md` и `CHANGELOG.md`.
 4. Для архитектуры открой `AI/ARCHITECTURE.md`, `AI/SYSTEMS_INDEX.md` и `AI/API_REFERENCE_INDEX.md`.
 5. Для рабочего процесса и проверок открой `AI/WORKFLOW.md` и `AI/TESTING.md`.
-6. Реальные исходники находятся **только** в `Mod/Source/`. Связанные runtime-файлы находятся в `Mod/Config/`, `Mod/UIAtlases/`, `Mod/ModInfo.xml` и `Mod/PowerStones.dll`.
+6. Единственные актуальные исходники находятся в `Mod/Source/`. `Source/` в корне — устаревшая дублирующая копия, подлежащая удалению. Runtime-файлы находятся в `Mod/Config/`, `Mod/UIAtlases/`, `Mod/ModInfo.xml` и `Mod/PowerStones.dll`.
 7. Канонический генератор и C# Harness находятся в `Mod/Tools/`.
 8. `7dtd_kit/` — read-only справочник базовой игры; используй `README.md`, `FINDINGS.md`, `00_ATLAS.md`, тематический атлас и точные файлы по задаче.
 9. `AI/Archive/` — исторические снимки и руководства; они не заменяют текущие исходники.
@@ -33,7 +33,7 @@ Mod/
 └── PowerStones.dll
 ```
 
-Корневой `Source/` удалён из `main`. Не ссылайся на `Source/...` как на текущий путь. Исторические архивы могут содержать такой путь; считай его путём старой структуры.
+Единственный актуальный проект: `Mod/Source/PowerStones.csproj`. Корневого `Source/` в актуальном дереве нет; валидатор проверяет это.
 
 ## Правила достоверности
 

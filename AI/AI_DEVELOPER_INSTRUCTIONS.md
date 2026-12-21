@@ -31,7 +31,7 @@
 
 `Mod/Source/PowerStones.csproj`
 
-Вся текущая реализация C# находится под `Mod/Source/`. В `main` корневой `Source/` удалён. Не восстанавливать его и не создавать второй `.csproj`.
+Вся текущая реализация C# находится под `Mod/Source/`. Корневого `Source/` в актуальном дереве нет; единственный проект — `Mod/Source/PowerStones.csproj`.
 
 - `Mod/Source/Commands/` — консольные команды.
 - `Mod/Source/Generation/` — модели, настройки ролла, пулы эффектов, metadata, создание предметов и текст.

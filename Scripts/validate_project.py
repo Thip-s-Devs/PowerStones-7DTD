@@ -94,6 +94,11 @@ required = [
 for path in required:
     require_file(path)
 
+if (ROOT / "Source").exists():
+    errors.append("STALE SOURCE TREE: root Source/ is a duplicate; use Mod/Source/ only")
+else:
+    print("SOURCE LAYOUT OK: only Mod/Source/ is present")
+
 # Keep the user-facing mod version and the runtime hook version aligned.
 try:
     mod_info = ET.parse(MOD / "ModInfo.xml").getroot()
@@ -173,7 +178,7 @@ try:
         errors.append("CHANNEL ERROR: could not read CH table from Mod/Tools/gen_buffs.py")
     else:
         csharp_channels = re.findall(r'"([^"\r\n]+)"', all_match.group(1))
-        generated_channels = re.findall(r'(?m)^    \("([^"\r\n]+)"', ch_match.group(1))
+        generated_channels = re.findall(r'(?m)^ \("([^"\r\n]+)"', ch_match.group(1))
         if csharp_channels != generated_channels:
             errors.append(
                 "CHANNEL MISMATCH: StatChannels.All and gen_buffs.py CH differ\n"

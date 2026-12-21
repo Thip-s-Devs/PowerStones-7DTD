@@ -9,7 +9,8 @@ https://github.com/Thip-s-Devs/PowerStones-7DTD
 - Инструкция для ИИ и разработчиков: [`AI/AI_START_HERE.md`](AI/AI_START_HERE.md).
 - Текущий аудит кода и проверок: [`AI/CURRENT_STATUS.md`](AI/CURRENT_STATUS.md).
 - Контекст, требования и решения владельца: [`AI/PROJECT_CONTEXT.md`](AI/PROJECT_CONTEXT.md).
-- Единственный C#-проект: [`Mod/Source/PowerStones.csproj`](Mod/Source/PowerStones.csproj).
+- Runtime C#-исходники: [`Mod/Source/`](Mod/Source/).
+- Единственный проект сборки: [`Mod/Source/PowerStones.csproj`](Mod/Source/PowerStones.csproj). Он компилирует исходники из `Mod/Source/` в `Mod/PowerStones.dll`.
 - Устанавливаемый runtime-пакет: [`Mod/`](Mod/).
 - Справочник базовой игры: [`7dtd_kit/README.md`](7dtd_kit/README.md).
 
@@ -24,7 +25,7 @@ PowerStones-7DTD/
 │   ├── UIAtlases/         # runtime PNG-иконки
 │   ├── ModInfo.xml
 │   ├── PowerStones.dll    # DLL, устанавливаемая в игру
-│   ├── Source/            # единственный C#-проект и его исходники
+│   ├── Source/            # runtime-копия исходников, поставляемая с модом
 │   ├── Tools/             # генератор и тестовый Harness; не runtime
 │   └── README.md          # документация мода; не входит в игровой ZIP
 ├── Scripts/               # проверка проекта, сборка игрового ZIP, Git menu
@@ -32,7 +33,7 @@ PowerStones-7DTD/
 └── Tools/                 # совместимые точки входа/прочие инструменты
 ```
 
-**Важно:** в репозитории больше нет корневой папки `Source/`. Все исходники C# находятся только в `Mod/Source/`. Не восстанавливайте старую структуру и не создавайте второй `.csproj`.
+Корневая папка `Source/` — устаревшая копия и удалена. Единственные актуальные исходники и проект сборки находятся в `Mod/Source/`.
 
 ## Сборка DLL
 
@@ -64,7 +65,7 @@ python Scripts/package_mod.py
 
 `validate_project.py` проверяет XML, CSV, наличие текущих файлов, совпадение `ModInfo.xml` и `Hooks.Version`, актуальность `buffs.xml` и состав игрового архива.
 
-`package_mod.py` включает в `dist/PowerStones.zip` только runtime-файлы: `ModInfo.xml`, `PowerStones.dll`, содержимое `Config/` и `UIAtlases/`. Он намеренно **не включает** `Source/`, `Tools/`, тесты, `README.md`, AI-документы или справочник `7dtd_kit/`.
+`package_mod.py` включает в `dist/PowerStones.zip` только runtime-файлы: `ModInfo.xml`, `PowerStones.dll`, содержимое `Config/` и `UIAtlases/`. Он намеренно **не включает** исходники, `Tools/`, тесты, README, AI-документы или справочник `7dtd_kit/`.
 
 ## Ветки и Git
 

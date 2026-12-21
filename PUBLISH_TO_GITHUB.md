@@ -14,7 +14,7 @@ PowerStones-7DTD/
 ├── Mod/
 │   ├── Config/     # runtime XML/CSV
 │   ├── UIAtlases/  # runtime icons
-│   ├── Source/     # sole C# project/source
+│   ├── Source/     # C# source and project
 │   ├── Tools/      # generator and tests (not runtime)
 │   ├── ModInfo.xml
 │   └── PowerStones.dll
@@ -23,7 +23,7 @@ PowerStones-7DTD/
 └── Tools/          # compatibility wrapper(s)
 ```
 
-Корневой `Source/` удалён; не восстанавливай его. Единственный C# project: `Mod/Source/PowerStones.csproj`.
+Корневой `Source/` удалён как устаревшая копия. Единственный C# project: `Mod/Source/PowerStones.csproj`.
 
 ## Локальная синхронизация
 

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import argparse
+from pathlib import Path
 """Генерирует Config/buffs.xml. Запуск из корня мода: python3 Tools/gen_buffs.py
 
 Схема: C# (Runtime.cs) раскладывает суммарное значение канала в биты и пишет CVar $ps_<канал>_<2^bit>=0/1.
@@ -89,5 +91,18 @@ w('      <duration value="360"/>')
 w('    </buff>')
 w('  </append>')
 w('</configs>')
-open("Config/buffs.xml", "w", encoding="utf-8").write("\n".join(out) + "\n")
-print("buffs.xml: %d строк, %d passive_effect" % (len(out), sum(l.strip().startswith("<passive_effect") for l in out)))
+parser = argparse.ArgumentParser(description="Generate or verify Mod/Config/buffs.xml")
+parser.add_argument("--check", action="store_true", help="compare generated content without writing")
+args = parser.parse_args()
+target = Path(__file__).resolve().parents[1] / "Config" / "buffs.xml"
+generated = "\n".join(out) + "\n"
+if args.check:
+    if not target.is_file():
+        raise SystemExit("buffs.xml is missing: %s" % target)
+    existing = target.read_text(encoding="utf-8-sig")
+    if existing.replace("\r\n", "\n") != generated:
+        raise SystemExit("buffs.xml is out of date; run python Mod/Tools/gen_buffs.py")
+    print("buffs.xml: up to date (%d lines, %d passive_effect)" % (len(out), sum(l.strip().startswith("<passive_effect") for l in out)))
+else:
+    target.write_text(generated, encoding="utf-8", newline="\n")
+    print("buffs.xml: %d строк, %d passive_effect" % (len(out), sum(l.strip().startswith("<passive_effect") for l in out)))

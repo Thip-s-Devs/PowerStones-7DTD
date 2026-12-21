@@ -29,7 +29,7 @@ python Scripts/package_mod.py
 - `Mod/Tools/Tests/GameStubs.cs` — заглушки API игры/Unity/Harmony для компиляции и тестов чистой логики.
 - `Tests/Fixtures/stonetest_expected.txt` — текстовый fixture.
 
-Старые дубли в корневом `Tools/Tests/` не использовать; они не соответствуют текущему коду 0.4.1.
+Старые дубли в корневом `Tools/Tests/` не использовать; актуальные тестовые исходники находятся в `Mod/Tools/Tests/`.
 
 ## Ограничения
 
