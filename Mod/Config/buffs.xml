@@ -590,5 +590,13 @@
         <triggered_effect trigger="onSelfBuffStart" action="PlaySound" sound="nerd_outfit_perk" play_in_head="true"/>
       </effect_group>
     </buff>
+
+    <!-- Зелье удачи (Stoneluck): +10% к базовой удаче, 6 минут. Эффекта в XML нет: C# проверяет наличие баффа при изучении камня.
+         stack_type=replace: повторное употребление обновляет таймер, силу не увеличивает. Бафф сохраняется игрой вместе с игроком. -->
+    <buff name="buffPowerStoneLuckPotion" name_key="buffPowerStoneLuckPotionName" description_key="buffPowerStoneLuckPotionDesc"
+          tooltip_key="buffPowerStoneLuckPotionTooltip" icon="ui_game_symbol_add" icon_color="90,220,120" remove_on_death="true">
+      <stack_type value="replace"/>
+      <duration value="360"/>
+    </buff>
   </append>
 </configs>

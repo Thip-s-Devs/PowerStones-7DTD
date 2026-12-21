@@ -25,9 +25,23 @@ namespace PowerStones
         public static int TickCount;
         public static int SkillPointsGranted;
 
+        /// <summary>Быстрый опрос служебных предметов «Открыть мешочек» / «Выпить зелье»: 20 раз в секунду, чтобы служебный предмет не мелькал.</summary>
+        public const double FastInterval = 0.05;
+        private static double nextFast;
+
         public static void Tick()
         {
             double now = Now;
+            if (now >= nextFast)
+            {
+                nextFast = now + FastInterval;
+                try
+                {
+                    object fp = G.PrimaryPlayer();
+                    if (fp != null && !G.IsDead(fp)) PlaceholderSweep.RunServices(fp);
+                }
+                catch (Exception e) { PsLog.WarnOnce("fasttick", e.ToString()); }
+            }
             if (now < nextTick) return;
             nextTick = now + TickInterval;
 
@@ -40,6 +54,7 @@ namespace PowerStones
             try
             {
                 List<EquippedStone> stones = Armor.Scan(p);
+                Vampirism.OnEquipmentScanned(p, stones);
                 foreach (EquippedStone s in stones)
                     if (s.ArmorBroken) Armor.Eject(p, s);
 
@@ -55,6 +70,7 @@ namespace PowerStones
                 StudyFeedback.Tick(p);
                 TrackLevel(p, t);
                 NewLife.Housekeeping(p);
+                LuckService.Tick(p);
             }
             catch (Exception e) { PsLog.WarnOnce("tick", e.ToString()); }
         }
@@ -68,6 +84,8 @@ namespace PowerStones
             lastHadSp = false;
             NewLife.ResetSession();
             StudyFeedback.Reset();
+            LuckService.Reset();
+            Vampirism.ResetSession();
         }
 
         // ---------------- CVar + бафф ----------------
@@ -297,13 +315,24 @@ namespace PowerStones
     {
         public static int Replaced;
 
+        /// <summary>Служебные предметы действий (открыть мешочек, выпить зелье). Вызывается часто (Runtime.FastInterval).</summary>
+        public static void RunServices(object p)
+        {
+            foreach (string holder in new[] { "bag", "inventory" })
+            {
+                object h = Refl.Get(p, holder);
+                if (h == null) continue;
+                OpenPouches(p, h, holder);
+                DrinkPotions(p, h, holder);
+            }
+        }
+
         public static void Run(object p)
         {
             foreach (string holder in new[] { "bag", "inventory" })
             {
                 object h = Refl.Get(p, holder);
                 if (h == null) continue;
-                OpenPouches(h, holder);
                 List<ItemStack> hit = null;
                 Action<ItemStack> act = s =>
                 {
@@ -316,11 +345,17 @@ namespace PowerStones
 
                 foreach (ItemStack s in hit)
                 {
-                    ItemStack fresh = StoneItemFactory.CreateRandom(Runtime.Local.Collector);
+                    // Коллекционер больше не влияет на размер и звёзды (модуль 2): удача и Soft Pity — через контекст игрока
+                    // Счётчик Soft Pity считается во ВРЕМЕННОЙ копии и записывается игроку только после успешной замены предмета:
+                    // иначе при неудачной записи заготовка осталась бы в рюкзаке и на следующем тике (0,5 с) была бы посчитана повторно.
+                    GenerationContext gctx = GenerationContext.ForPlayer(p, GenSource.UnknownStoneStudy, false);
+                    ItemStack fresh = StoneItemFactory.CreateRandom(gctx);
                     if (Refl.TrySet(s, "itemValue", fresh.itemValue))
                     {
+                        if (gctx.Pity != null) LuckService.PityOf(p).Streak = gctx.Pity.Streak;
                         Replaced++;
                         StudyFeedback.Request();
+                        StudyXp.Grant(p);       // 500 опыта за изучение (один раз на каждую заготовку, которую мы заменили)
                         StoneRoll rolled = ReadRoll(fresh.itemValue);
                         PsLog.Info("заготовка в " + holder + " превращена в камень: " + (rolled == null ? "?" : StoneText.DisplayName(rolled)));
                     }
@@ -331,10 +366,12 @@ namespace PowerStones
         }
 
         /// <summary>
-        /// Открытый мешочек оставляет один служебный предмет; он превращается в 2–5 неизвестных камней в том же слоте,
+        /// Открытый крафтовый «Мешочек с камнями» оставляет один служебный предмет; он превращается в неизвестные камни в том же слоте,
         /// поэтому дополнительное место не нужно и выдача не может потеряться или задвоиться.
+        /// Количество: равномерно от 2 до 5 + число надетых Коллекционеров (каждый поднимает только максимум).
+        /// Бонус +1/+2 мешочка зомби сюда НЕ применяется. Излишек сверх стопки (на практике недостижим) уходит игроку/под ноги.
         /// </summary>
-        private static void OpenPouches(object h, string holder)
+        private static void OpenPouches(object player, object h, string holder)
         {
             List<ItemStack> hit = new List<ItemStack>();
             Action<ItemStack> find = s => { if (s != null && !s.IsEmpty() && ActionPatch.IsItem(s.itemValue, "powerStonePouchOpened")) hit.Add(s); };
@@ -342,19 +379,62 @@ namespace PowerStones
             if (!Refl.TryCall(h, "PerformActionOnSlots", out r, find) || hit.Count == 0) return;
             ItemValue unknown = ItemClass.GetItem(ActionPatch.UnknownItem, false);
             if (unknown == null || unknown.IsEmpty()) return;
+            int limit = PouchGrant.StackLimit(unknown);
             foreach (ItemStack s in hit)
             {
-                int n = 0;
-                for (int i = 0; i < s.count; i++) n += PouchCount(pouchRng);
-                if (!Refl.TrySet(s, "itemValue", unknown.Clone())) continue;
-                s.count = n;
-                PsLog.Info("мешочек открыт: неизвестных камней " + n);
+                // каждый мешочек стопки — отдельный бросок (Stacknumber мешочка = 1, но цикл безопасен)
+                int n = 0, collectors = 0;
+                for (int i = 0; i < s.count; i++) n += CraftPouch.Roll(pouchRng, player, out collectors);
+                int inSlot = Math.Min(n, limit);
+                if (!Refl.TrySet(s, "itemValue", unknown.Clone()))
+                {
+                    PsLog.Error("мешочек: не удалось заменить служебный предмет, бросок " + n + " отменён (предмет остался в слоте)");
+                    CraftPouch.LogResult(player, collectors, n, "Failed:SetItemValue");
+                    continue;
+                }
+                s.count = inSlot;
+                string result = "Success";
+                if (n > inSlot)
+                {
+                    int added, dropped;
+                    int lost = PouchGrant.GiveToPlayer(player, unknown, n - inSlot, out added, out dropped);
+                    result = lost == 0 ? "SuccessOverflow(inventory=" + added + ",dropped=" + dropped + ")" : "LOST:" + lost;
+                    if (lost > 0) PsLog.Error("мешочек: потеряно неизвестных камней " + lost);
+                }
+                CraftPouch.LogResult(player, collectors, n, result);
+            }
+            Refl.TryCall(h, holder == "bag" ? "onBackpackChanged" : "CallOnToolbeltChangedInternal", out r);
+        }
+
+        /// <summary>
+        /// «Выпить» зелье удачи (OpenBundle) оставляет служебный предмет powerStoneLuckPotionUsed. Он убирается, а игрок получает бафф.
+        /// Если бафф выдать не удалось, служебный предмет остаётся в слоте (зелье не пропадает) и ошибка пишется один раз.
+        /// Повторный AddBuff при stack_type=replace только обновляет таймер.
+        /// </summary>
+        private static void DrinkPotions(object player, object h, string holder)
+        {
+            List<ItemStack> hit = new List<ItemStack>();
+            Action<ItemStack> find = s => { if (s != null && !s.IsEmpty() && ActionPatch.IsItem(s.itemValue, ActionPatch.PotionUsedItem)) hit.Add(s); };
+            object r;
+            if (!Refl.TryCall(h, "PerformActionOnSlots", out r, find) || hit.Count == 0) return;
+            object buffs = Refl.Get(player, "Buffs");
+            foreach (ItemStack s in hit)
+            {
+                if (buffs == null || !Refl.TryCall(buffs, "AddBuff", out r, StoneLuck.PotionBuff))
+                {
+                    PsLog.WarnOnce("potion.addbuff", "зелье удачи: EntityBuffs.AddBuff(" + StoneLuck.PotionBuff + ") не удался — служебный предмет оставлен в слоте");
+                    continue;
+                }
+                PouchGrant.ClearStack(s);
+                PsLog.Info("зелье удачи выпито: бафф " + StoneLuck.PotionBuff + " выдан");
             }
             Refl.TryCall(h, holder == "bag" ? "onBackpackChanged" : "CallOnToolbeltChangedInternal", out r);
         }
 
         private static readonly Random pouchRng = new Random();
-        public static int PouchCount(Random rng) { return rng.Next(2, 6); }
+
+        /// <summary>Совместимость со старым тестом: бросок без Коллекционеров = 2..5.</summary>
+        public static int PouchCount(Random rng) { return PouchMath.CraftCount(rng, 0); }
 
         private static StoneRoll ReadRoll(ItemValue iv)
         {

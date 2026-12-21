@@ -10,14 +10,22 @@ namespace PowerStones.Generation
     /// </summary>
     public static class StoneItemFactory
     {
-        public static ItemStack CreateRandom(bool collector = false)
+        public static ItemStack CreateRandom()
         {
-            return CreateStack(StoneRoller.Roll(null, null, null, collector));
+            return CreateStack(StoneRoller.Roll());
         }
 
-        public static ItemStack Create(StoneSize size, bool collector = false)
+        /// <summary>Генерация через контекст Stoneluck (удача, Soft Pity). Пишет debug-лог и логи Pity.</summary>
+        public static ItemStack CreateRandom(GenerationContext ctx)
         {
-            return CreateStack(StoneRoller.Roll(null, size, null, collector));
+            StoneRoll roll = StoneRoller.Roll(null, ctx);
+            LuckLog.AfterGenerate(roll, ctx);
+            return CreateStack(roll);
+        }
+
+        public static ItemStack Create(StoneSize size)
+        {
+            return CreateStack(StoneRoller.Roll(null, size, null));
         }
 
         public static ItemStack Create(StoneSize size, int stars)

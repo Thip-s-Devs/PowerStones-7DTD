@@ -44,7 +44,7 @@ namespace PowerStones
     public class ConsoleCmdStoneGive : PsCommand
     {
         protected override string Name { get { return "stonegive"; } }
-        protected override string Help { get { return "stonegive N [small|medium|large|unknown|pouch] [1-5] - выдать N камней (N до 100)"; } }
+        protected override string Help { get { return "stonegive N [small|medium|large|unknown|pouch|potion] [1-5] - выдать N камней (N до 100)"; } }
 
         protected override void Run(List<string> args, CommandSenderInfo sender)
         {
@@ -56,6 +56,16 @@ namespace PowerStones
                 ItemValue proto = ItemClass.GetItem("powerStoneUnknown", false);
                 if (proto == null || proto.IsEmpty()) { Out("предмет powerStoneUnknown не найден (Config/items.xml не загрузился?)"); return; }
                 Out("неизвестные камни x" + n + " - " + Give(sender, new ItemStack(proto.Clone(), n)));
+                return;
+            }
+            if (args.Count == 2 && args[1].ToLowerInvariant() == "potion")
+            {
+                ItemValue pot = ItemClass.GetItem(StoneLuck.PotionItem, false);
+                if (pot == null || pot.IsEmpty()) { Out("предмет " + StoneLuck.PotionItem + " не найден (Config/items.xml не загрузился?)"); return; }
+                // по одному предмету (как мешочки): результат не зависит от того, как игра режет стопку
+                int given = 0; string lastWhere = "";
+                for (int i = 0; i < n; i++) { lastWhere = Give(sender, new ItemStack(pot.Clone(), 1)); given++; }
+                Out("Зелье удачи x" + given + " - " + lastWhere);
                 return;
             }
             if (args.Count == 2 && args[1].ToLowerInvariant() == "pouch")
@@ -79,7 +89,8 @@ namespace PowerStones
 
             for (int i = 0; i < n; i++)
             {
-                ItemStack s = size == null ? StoneItemFactory.CreateRandom()
+                // случайный камень выдаётся с удачей игрока, но Soft Pity не меняется (commitPity=false)
+                ItemStack s = size == null ? StoneItemFactory.CreateRandom(GenerationContext.ForPlayer(SenderPlayer(sender), GenSource.ConsoleGive, false))
                     : stars == 0 ? StoneItemFactory.Create(size.Value)
                     : StoneItemFactory.Create(size.Value, stars);
                 string where = Give(sender, s);
@@ -91,16 +102,14 @@ namespace PowerStones
     public class ConsoleCmdStoneStats : PsCommand
     {
         protected override string Name { get { return "stonestats"; } }
-        protected override string Help { get { return "stonestats [N] [collector] - N сухих роллов (по умолчанию 1000, до 100000): размеры × звёзды"; } }
+        protected override string Help { get { return "stonestats [N] - N сухих роллов (по умолчанию 1000, до 100000): размеры × звёзды"; } }
 
         protected override void Run(List<string> args, CommandSenderInfo sender)
         {
             int n = 1000;
-            bool collector = false;
             foreach (string a in args)
             {
-                if (a.ToLowerInvariant() == "collector") collector = true;
-                else if (!int.TryParse(a, out n) || n < 1 || n > 100000) { Out(Help); return; }
+                if (!int.TryParse(a, out n) || n < 1 || n > 100000) { Out(Help); return; }    // режим «collector» удалён: Коллекционер не влияет на размер и звёзды
             }
 
             Random rng = new Random();
@@ -111,7 +120,7 @@ namespace PowerStones
             Dictionary<string, int> perBuff = new Dictionary<string, int>();
             for (int i = 0; i < n; i++)
             {
-                StoneRoll r = StoneRoller.Roll(rng, null, null, collector);
+                StoneRoll r = StoneRoller.Roll(rng, null, null);
                 table[(int)r.Size, r.Stars - 1]++;
                 if (r.Buffs.Count != StoneRoller.BuffCount(r.Size, r.Stars)) badCount++;
                 HashSet<string> seen = new HashSet<string>();
@@ -125,7 +134,7 @@ namespace PowerStones
             }
 
             double k = 1000.0 / n;
-            Out("stonestats: " + n + " роллов" + (collector ? " (режим Коллекционера)" : "") + ", нарушений таблицы §3.1: " + badCount);
+            Out("stonestats: " + n + " роллов, нарушений таблицы §3.1: " + badCount);
             Out("размер  |    1★     2★     3★     4★     5★ | всего     % | 3★+");
             int[] totals = new int[3];
             for (int s = 0; s < 3; s++)
@@ -307,7 +316,7 @@ namespace PowerStones
     public class ConsoleCmdStoneTest : PsCommand
     {
         protected override string Name { get { return "stonetest"; } }
-        protected override string Help { get { return "stonetest - выдать камень и сверить metadata; stonetest verify - сверить после перезахода"; } }
+        protected override string Help { get { return "stonetest - выдать камень и сверить metadata; stonetest verify - сверить после перезахода; " + StoneTestSim.Usage + " - симуляция"; } }
 
         private static string ExpectedFile
         {
@@ -316,6 +325,13 @@ namespace PowerStones
 
         protected override void Run(List<string> args, CommandSenderInfo sender)
         {
+            if (args.Count > 0 && char.IsDigit(args[0][0]))
+            {
+                object sp = null;
+                try { sp = SenderPlayer(sender); } catch (Exception) { }
+                StoneTestSim.Run(args, sp);      // симуляция: ничего не выдаёт и не меняет данные игрока
+                return;
+            }
             object p = LocalPlayer(sender);
             if (p == null) { Out("stonetest работает только в одиночной игре и на хосте"); return; }
             if (args.Count > 0 && args[0].ToLowerInvariant() == "verify") { Verify(p); return; }

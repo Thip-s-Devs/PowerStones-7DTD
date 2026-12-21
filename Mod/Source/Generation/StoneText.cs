@@ -38,6 +38,9 @@ namespace PowerStones.Generation
             { "extra_skill_point",     "+1 очко навыка за уровень" },
             { "new_life",              "Новая жизнь (35% HP, КД 200 с)" },
             { "stone_collector",       "Коллекционер камней" },
+            { "bag_drop_bonus",        "Шанс выпадения мешочков" },
+            { "stone_luck",            "Удача" },
+            { "vampirism",             "Вампиризм" },
         };
 
         public static string Label(BuffDef def)
@@ -50,6 +53,7 @@ namespace PowerStones.Generation
         {
             BuffDef def = b.Def;
             if (def == null) return b.Id + " (неизвестный)";
+            if (def.Kind == BuffKind.Level) return Label(def) + " (ур. " + b.Raw.ToString(CultureInfo.InvariantCulture) + ")";
             if (def.IsSingle) return Label(def) + " (единичный)";
             if (def.Kind == BuffKind.HpPerSecond)
                 return Label(def) + " +" + def.ToValue(b.Raw).ToString("0.0", CultureInfo.InvariantCulture) + " HP/с";
@@ -57,17 +61,18 @@ namespace PowerStones.Generation
             return Label(def) + " " + sign + Math.Abs(b.Raw).ToString(CultureInfo.InvariantCulture) + "%";
         }
 
+        /// <summary>Единственный источник отображаемого названия размера: «Маленький камень» / «Средний камень» / «Большой камень».</summary>
         public static string SizeName(StoneSize size)
         {
             switch (size)
             {
-                case StoneSize.Small:  return "Маленький камень силы";
-                case StoneSize.Medium: return "Средний камень силы";
-                default:               return "Большой камень силы";
+                case StoneSize.Small:  return "Маленький камень";
+                case StoneSize.Medium: return "Средний камень";
+                default:               return "Большой камень";
             }
         }
 
-        /// <summary>«Маленький камень силы (★★★)» — формат ТЗ §2.</summary>
+        /// <summary>«Маленький камень (★★★)» — название размера + звёзды (инвентарь, экипировка, лог, консоль).</summary>
         public static string DisplayName(StoneSize size, int stars)
         {
             int s = Math.Max(StoneConfig.MinStars, Math.Min(StoneConfig.MaxStars, stars));
@@ -80,12 +85,12 @@ namespace PowerStones.Generation
 
         // ---- цвета UI (разметка [RRGGBB]текст[-]); в лог и консоль идёт обычный текст без кодов ----
         public const string ColorName  = "FFFFFF";   // название — белое
-        public const string ColorStars = "FFD84A";   // звёзды — яркое золото #FFD84A
+        public const string ColorStars = "D6B94F";   // звёзды — #D6B94F (утверждённая палитра)
         public const string ColorBuff  = "E8A04C";   // строки бафов — слегка оранжевые
 
         public static string Color(string rrggbb, string text) { return "[" + rrggbb + "]" + text + "[-]"; }
 
-        /// <summary>Название белым, звёзды жёлто-оранжевым, скобки белым.</summary>
+        /// <summary>Название белым (не цветом категории), звёзды #D6B94F, скобки белым.</summary>
         public static string DisplayNameColored(StoneRoll roll)
         {
             int s = Math.Max(StoneConfig.MinStars, Math.Min(StoneConfig.MaxStars, roll.Stars));
@@ -109,13 +114,13 @@ namespace PowerStones.Generation
         /// <summary>Категория бафа — определяет только цвет НАЗВАНИЯ строки (не редкость и не силу камня).</summary>
         public enum BuffGroup { Combat, Defense, Survival, Gathering, Progress, Utility, Collection }
 
-        public const string ColorCombat     = "FF5C5C";   // боевые
-        public const string ColorDefense    = "5CB0FF";   // защита
-        public const string ColorSurvival   = "4DE88A";   // выживание
-        public const string ColorGathering  = "FFB84D";   // сбор ресурсов
-        public const string ColorProgress   = "CF8FFF";   // развитие
-        public const string ColorUtility    = "3DE8E8";   // утилитарные
-        public const string ColorCollection = "FFD84A";   // коллекционирование
+        public const string ColorCombat     = "E05252";   // боевые
+        public const string ColorDefense    = "4389D5";   // защита
+        public const string ColorSurvival   = "42A875";   // выживание
+        public const string ColorGathering  = "D99A42";   // сбор ресурсов
+        public const string ColorProgress   = "B078D8";   // развитие
+        public const string ColorUtility    = "42BFC3";   // утилитарные
+        public const string ColorCollection = "D6B94F";   // коллекционирование
         public const string ColorValue      = "FFFFFF";   // значение бафа — всегда белое
 
         public const char StarEmptyChar = '\u2606';      // ☆ (пустая звезда в описании; если в шрифте игры нет глифа — заменить здесь)
@@ -129,7 +134,7 @@ namespace PowerStones.Generation
         {
             switch (effectKey)
             {
-                case "damage": case "melee_damage": case "ranged_damage": case "head_damage": case "crit_chance":
+                case "damage": case "melee_damage": case "ranged_damage": case "head_damage": case "crit_chance": case "vampirism":
                     group = BuffGroup.Combat; return true;
                 case "max_health": case "damage_taken": case "dodge_chance": case "new_life":
                     group = BuffGroup.Defense; return true;
@@ -141,7 +146,7 @@ namespace PowerStones.Generation
                     group = BuffGroup.Progress; return true;
                 case "reload_speed": case "ammo_save_chance": case "move_speed": case "run_speed": case "trade_efficiency":
                     group = BuffGroup.Utility; return true;
-                case "stone_collector":
+                case "stone_collector": case "bag_drop_bonus": case "stone_luck":
                     group = BuffGroup.Collection; return true;
                 default:
                     group = BuffGroup.Utility; return false;
@@ -186,6 +191,7 @@ namespace PowerStones.Generation
         {
             BuffDef def = b.Def;
             if (def == null) return "";
+            if (def.Kind == BuffKind.Level) return "ур. " + b.Raw.ToString(CultureInfo.InvariantCulture);
             if (def.IsSingle) return "+1";
             if (def.Kind == BuffKind.HpPerSecond)
                 return "+" + def.ToValue(b.Raw).ToString("0.0", CultureInfo.InvariantCulture) + " HP/с";
@@ -208,15 +214,7 @@ namespace PowerStones.Generation
         }
 
         /// <summary>«Маленький камень» / «Средний камень» / «Большой камень» — без «силы», звёзд и подписей.</summary>
-        public static string CardTitle(StoneSize size)
-        {
-            switch (size)
-            {
-                case StoneSize.Small:  return "Маленький камень";
-                case StoneSize.Medium: return "Средний камень";
-                default:               return "Большой камень";
-            }
-        }
+        public static string CardTitle(StoneSize size) { return SizeName(size); }
 
         /// <summary>Только заполненные звёзды: 2 звезды — «★★», без пустых «☆».</summary>
         public static string StarsRow(int stars)

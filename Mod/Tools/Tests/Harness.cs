@@ -12,9 +12,9 @@ public static class Harness
     public static int Main()
     {
         string err; Check(StoneConfig.SelfCheck(out err), "StoneConfig.SelfCheck " + err);
-        Check(StoneBuffPools.ForSize(StoneSize.Small).Count == 10, "small pool = 10");
-        Check(StoneBuffPools.ForSize(StoneSize.Medium).Count == 11, "medium pool = 11");
-        Check(StoneBuffPools.ForSize(StoneSize.Large).Count == 13, "large pool = 13");
+        Check(StoneBuffPools.ForSize(StoneSize.Small).Count == 12, "small pool = 12 (10 + бонус мешочков + Удача)");
+        Check(StoneBuffPools.ForSize(StoneSize.Medium).Count == 14, "medium pool = 14 (11 + мешочки + Вампиризм + Удача)");
+        Check(StoneBuffPools.ForSize(StoneSize.Large).Count == 16, "large pool = 16 (13 + мешочки + Вампиризм + Удача)");
 
         var rng = new Random(777);
         const int N = 1000000;
@@ -57,14 +57,19 @@ public static class Harness
         Check(badRange == 0, "значения в диапазоне, знак, пул");
         Check(badColor == 0, "цвет яркий");
 
-        // Коллекционер: умножение шансов ×1.3
-        int cm = 0, cl = 0, c4 = 0, n2 = 400000;
-        var rng2 = new Random(5);
-        for (int i = 0; i < n2; i++) { var s = StoneRoller.RollSize(rng2, true); if (s == StoneSize.Medium) cm++; if (s == StoneSize.Large) cl++; if (StoneRoller.RollStars(rng2, true) >= 4) c4++; }
-        Console.WriteLine("collector: medium {0:P2} (ожид 32.5%) large {1:P2} (16.25%) 4★+ {2:P3} (ожид {3:P3})", (double)cm/n2, (double)cl/n2, (double)c4/n2, 0.019*1.3);
-        Check(Math.Abs((double)cm/n2 - 0.325) < 0.004, "collector medium ×1.3");
-        Check(Math.Abs((double)cl/n2 - 0.1625) < 0.004, "collector large ×1.3");
-        Check(Math.Abs((double)c4/n2 - 0.0247) < 0.0015, "collector 4★+ ×1.3");
+        // Старый Коллекционер (множители ×1.3 к размеру/звёздам и ×1.25 к шансу мешочка) удалён целиком: проверяем, что его больше нет
+        {
+            System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance;
+            bool gone = typeof(StoneConfig).GetField("CollectorBagDropMult", all) == null && typeof(StoneConfig).GetField("CollectorRollMult", all) == null
+                && typeof(StoneConfig).GetField("CollectorMinStars", all) == null
+                && typeof(StoneRoller).GetMethod("SizeWithCollector", all) == null && typeof(StoneRoller).GetMethod("StarsWithCollector", all) == null
+                && typeof(GenerationContext).GetField("Collector", all) == null;
+            Check(gone, "старый Коллекционер удалён: констант ×1.25/×1.30/4★, методов SizeWithCollector/StarsWithCollector и GenerationContext.Collector нет");
+            // размер и звёзды зависят только от удачи: распределение RollSize/RollStars при Luck 100 = таблица 0.4.1 (625/250/125 на 1000; 678/288/15/10/9)
+            int cm = 0, cl = 0, c4 = 0, n2 = 400000; var rng2 = new Random(5);
+            for (int i = 0; i < n2; i++) { var sz = StoneRoller.RollSize(rng2); if (sz == StoneSize.Medium) cm++; if (sz == StoneSize.Large) cl++; if (StoneRoller.RollStars(rng2) >= 4) c4++; }
+            Check(Math.Abs((double)cm / n2 - 0.25) < 0.004 && Math.Abs((double)cl / n2 - 0.125) < 0.004 && Math.Abs((double)c4 / n2 - 0.019) < 0.0015, "без Коллекционера: medium 25%, large 12.5%, 4★+ 1.9% (множителей нет)");
+        }
 
         // Правило ТЗ §3: medium 5★ слабее large 1★ по совпадающим эффектам (минимум large1★ >= максимум medium)
         int ruleBad = 0;
@@ -132,9 +137,9 @@ public static class Harness
         }
         Check(unmapped == 0, "у каждого эффекта пулов есть категория цвета");
         Check(longLabel == 0, "названия в карточке ≤ 28 символов (влезают в строку)");
-        Check(StoneText.ColorCombat == "FF5C5C" && StoneText.ColorDefense == "5CB0FF" && StoneText.ColorSurvival == "4DE88A" &&
-              StoneText.ColorGathering == "FFB84D" && StoneText.ColorProgress == "CF8FFF" && StoneText.ColorUtility == "3DE8E8" &&
-              StoneText.ColorCollection == "FFD84A" && StoneText.ColorStars == "FFD84A" && StoneText.ColorValue == "FFFFFF" && StoneText.ColorDivider == "202020", "цвета категорий (яркая палитра), звёзд, значения и линии");
+        Check(StoneText.ColorCombat == "E05252" && StoneText.ColorDefense == "4389D5" && StoneText.ColorSurvival == "42A875" &&
+              StoneText.ColorGathering == "D99A42" && StoneText.ColorProgress == "B078D8" && StoneText.ColorUtility == "42BFC3" &&
+              StoneText.ColorCollection == "D6B94F" && StoneText.ColorStars == "D6B94F" && StoneText.ColorValue == "FFFFFF" && StoneText.ColorDivider == "202020", "цвета категорий (утверждённая палитра), звёзд, значения и линии");
         int maxB = 0; foreach (var row in StoneConfig.BuffCountTable) foreach (int n in row) maxB = Math.Max(maxB, n);
         Check(maxB <= StoneText.CardRows, "строк карточки хватает на максимум бафов (" + maxB + " ≤ " + StoneText.CardRows + ")");
         Func<string, StoneText.BuffGroup> grp = key => { StoneText.BuffGroup g1; StoneText.TryGroupOf(key, out g1); return g1; };
@@ -154,10 +159,10 @@ public static class Harness
         // примеры из макета владельца
         var s1 = new StoneBuff("small_melee_damage", 8); var s2 = new StoneBuff("small_head_damage", 5);
         var s3 = new StoneBuff("large_run_speed", 20); var s4 = new StoneBuff("large_stone_collector", 1);
-        Check(StoneText.RowName(s1) == "[FF5C5C]Урон ближнего боя[-]" && StoneText.RowValue(s1) == "[FFFFFF]+8%[-]", "строка: урон ближнего боя +8% (красный / белый)");
-        Check(StoneText.RowName(s2) == "[FF5C5C]Урон в голову[-]" && StoneText.RowValue(s2) == "[FFFFFF]+5%[-]", "строка: урон в голову +5%");
-        Check(StoneText.RowName(s3) == "[3DE8E8]Скорость бега[-]" && StoneText.RowValue(s3) == "[FFFFFF]+20%[-]", "строка: скорость бега +20% (бирюзовый)");
-        Check(StoneText.RowName(s4) == "[FFD84A]Коллекционер камней[-]" && StoneText.RowValue(s4) == "[FFFFFF]+1[-]", "строка: коллекционер камней +1 (золотой)");
+        Check(StoneText.RowName(s1) == "[E05252]Урон ближнего боя[-]" && StoneText.RowValue(s1) == "[FFFFFF]+8%[-]", "строка: урон ближнего боя +8% (красный / белый)");
+        Check(StoneText.RowName(s2) == "[E05252]Урон в голову[-]" && StoneText.RowValue(s2) == "[FFFFFF]+5%[-]", "строка: урон в голову +5%");
+        Check(StoneText.RowName(s3) == "[42BFC3]Скорость бега[-]" && StoneText.RowValue(s3) == "[FFFFFF]+20%[-]", "строка: скорость бега +20% (бирюзовый)");
+        Check(StoneText.RowName(s4) == "[D6B94F]Коллекционер камней[-]" && StoneText.RowValue(s4) == "[FFFFFF]+1[-]", "строка: коллекционер камней +1 (золотой)");
         Check(StoneText.UiValue(new StoneBuff("small_food_drain", -10)) == "-10%", "снижение: -10%");
         Check(StoneText.UiValue(new StoneBuff("medium_health_regen", 8)) == "+0.8 HP/с", "регенерация: +0.8 HP/с (значение не изменено)");
         Check(StoneText.UiValue(new StoneBuff("large_new_life", 1)) == "+1" && StoneText.UiLabel(new StoneBuff("large_new_life", 1).Def) == "Новая жизнь", "«Новая жизнь» без пояснений в скобках");
@@ -165,11 +170,11 @@ public static class Harness
         var sample = new StoneRoll { Size = StoneSize.Small, Stars = 3, Color = new StoneRgb(255, 0, 0) };
         sample.Buffs.Add(s1); sample.Buffs.Add(s2);
         string tip = StoneText.TooltipText(sample);
-        Check(tip == "[FFFFFF]Маленький камень ([-][FFD84A]\u2605\u2605\u2605[-][FFFFFF])[-]\n" + StoneText.BuffLinesColored(sample, "") && tip.Split('\n').Length == 3 && !tip.Contains("\u2606") && !tip.Contains("силы") && !tip.Contains("•"),
+        Check(tip == "[FFFFFF]Маленький камень ([-][D6B94F]\u2605\u2605\u2605[-][FFFFFF])[-]\n" + StoneText.BuffLinesColored(sample, "") && tip.Split('\n').Length == 3 && !tip.Contains("\u2606") && !tip.Contains("силы") && !tip.Contains("•"),
               "подсказка: звёзды только в названии «Маленький камень (★★★)», без ☆, без отдельной строки звёзд, затем по строке на баф");
         string desc = StoneText.DescriptionText(sample);
         string[] dl = desc.Split('\n');
-        Check(dl.Length == 5 && dl[0] == "[FFFFFF]Маленький камень[-]" && dl[1] == "[FFD84A]\u2605\u2605\u2605\u2606\u2606[-]" && dl[2] == StoneText.DividerLine() && dl[3] == StoneText.RowName(s1) + "  " + StoneText.RowValue(s1) && dl[4] == StoneText.RowName(s2) + "  " + StoneText.RowValue(s2),
+        Check(dl.Length == 5 && dl[0] == "[FFFFFF]Маленький камень[-]" && dl[1] == "[D6B94F]\u2605\u2605\u2605\u2606\u2606[-]" && dl[2] == StoneText.DividerLine() && dl[3] == StoneText.RowName(s1) + "  " + StoneText.RowValue(s1) && dl[4] == StoneText.RowName(s2) + "  " + StoneText.RowValue(s2),
               "описание: название, ★★★☆☆ (с пустыми), тёмная линия, затем по строке на баф");
         Check(dl[2].StartsWith("[202020]\u2014") && dl[2].EndsWith("[-]") && dl[2].Length == "[202020][-]".Length + StoneText.DividerLength, "линия: цвет #202020, длина = DividerLength символов тире");
         int oldLen = StoneText.DividerLength;
@@ -178,8 +183,12 @@ public static class Harness
         StoneText.DividerLength = oldLen;
 
         // старый формат для консоли/лога не менялся
-        Check(StoneText.FormatBuff(s1) == "Урон в ближнем бою +8%" && StoneText.DisplayName(StoneSize.Small, 3).StartsWith("Маленький камень силы ("), "stoneinfo/лог: формат не изменён");
+        Check(StoneText.FormatBuff(s1) == "Урон в ближнем бою +8%" && StoneText.DisplayName(StoneSize.Small, 3).StartsWith("Маленький камень ("), "stoneinfo/лог: формат не изменён");
 
+
+        fails += VampirismTests.Run();
+        LuckTests.Run((ok, m) => Check(ok, m));
+        LuckBuffTests.Run((ok, m) => Check(ok, m));
 
         Console.WriteLine(fails == 0 ? "ALL PASS" : fails + " FAILS");
         return fails;

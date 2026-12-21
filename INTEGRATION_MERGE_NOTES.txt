@@ -1,0 +1,26 @@
+СЛИЯНИЕ модулей 1 (Stoneluck), 2 (мешочки/Коллекционер), 3 (Вампиризм) — PowerStones_Integrated.zip
+=========================================================================================
+Основа: исходный проект 0.4.1 + патч агента 1 + патч агента 2 + патч агента 3. Версия и Markdown-файлы не менялись
+(README/CHANGELOG/CURRENT_STATUS/DECISIONS не трогал). Устаревшие PowerStones.dll, Source/obj и Logs из архива убраны: dll нужно пересобрать.
+
+Конфликты и как решены
+- LootPatches.cs, Runtime.cs менялись агентами 1 и 2: слит трёхсторонне (git merge-file). Два конфликтных места (ролл заготовки
+  в контейнере и в PlaceholderSweep) решены так: остаётся решение агента 2 «Коллекционер не влияет на размер и звёзды» (collector=false),
+  но генерация идёт через контекст игрока агента 1 — GenerationContext.ForPlayer(...). Иначе вызов агента 2 CreateRandom() без аргументов
+  обошёл бы Stoneluck и Soft Pity (откат к Luck 100).
+- Агент 3: подключено по его разделу 5: Register("vampirism", VampirismPatch.Install) перед "damage" в Hooks.cs;
+  Vampirism.OnEquipmentScanned(p, stones) после Armor.Scan и Vampirism.ResetSession() в Runtime.cs; VampirismTests.Run() в Harness.Main.
+- Контракт ключей совпал без правок: ps_bag_drop_bonus и ps_stone_collector (агент 2 читает прямой ключ, потом ps_buffs; EffectKey
+  bag_drop_bonus есть в его списке), ps_vampirism_level (агент 3 читает ItemMeta.GetInt).
+- Добавлено интегратором: строка POUCH в выводе stoneluck через LuckCommandExtras (LuckService.Init).
+- Имена команд не пересекаются (stonepouchtest — агента 2, stoneluck/stonetest — агента 1).
+- Остаточное: в StoneRoller/StoneConfig остался код Коллекционера для размера/звёзд и константа CollectorBagDropMult — теперь не
+  используются в игровых путях (harness агента 1 их ещё проверяет); можно удалить позже.
+
+Проверки (Mono mcs + заглушки, ВЫПОЛНЕНЫ на слитом дереве)
+- Основной Harness (старые проверки + Stoneluck + Вампиризм): 145 OK, ALL PASS.  mcs -main:Harness ...
+- PouchHarness агента 2: 40 OK, ALL PASS.                                       mcs -main:PouchHarness ...
+  (два Main в Tools/Tests — запускать с -main; при обычной сборке игры Tools/Tests не входит.)
+НЕ проверено: сборка против настоящих DLL игры, любые игровые сценарии, мультиплеер (включая доставку лечения Вампиризма
+удалённому клиенту), синтаксис предмета-зелья и строка в окне персонажа (см. отчёт агента 1), имена взрывных методов у агента 3,
+отдельного отчёта у агента 2 в патче не было — его поведение проверял только по коду и его тестам.

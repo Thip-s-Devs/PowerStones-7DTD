@@ -1,81 +1,63 @@
 # Индекс файлов репозитория
 
-> Сводный навигационный индекс. Это не полный рекурсивный перечень файлов; для актуального полного дерева используйте GitHub. Локальный дополнительный справочник `Reference_Local/7dtd_ui_data/` не входит в Git.
+> Навигационная сводка; полный список путей берите из текущего Git tree. Корневая папка `Source/` удалена. Исходники C# — только `Mod/Source/`.
 
 ```text
 PowerStones-7DTD/
-  .editorconfig
-  .gitattributes
   .github/workflows/validate.yml
-  .gitignore
-  README.md
-  CHANGELOG.md
-  PUBLISH_TO_GITHUB.md
+  7dtd_kit/                      # read-only справочник базовой игры
   AI/
     AI_START_HERE.md
+    AI_DEVELOPER_INSTRUCTIONS.md
     API_REFERENCE_INDEX.md
     ARCHITECTURE.md
     CURRENT_STATUS.md
     DECISIONS.md
     FILE_INDEX.md
     LOCAL_REFERENCE_SETUP.md
-    MODDING_RULES.md
     PROJECT_CONTEXT.md
     SYSTEMS_INDEX.md
     TESTING.md
     WORKFLOW.md
     Archive/
-  7dtd_kit/
-    README.md
-    FINDINGS.md
-    00_ATLAS.md
-    console.xlsx
-    console_commands.csv
-    Config/
-    src/
-    7dtd_atlas/
-      01_XML_CONFIG.md
-      02_REGISTRIES.md
-      03_SUBSYSTEMS.md
-      04_DOMAINS/
-      05_ENUMS.md
-      06_KEY_API.md
-      07_CONSOLE_COMMANDS.md
-      INDEX_types.tsv
-      INDEX_members.tsv
-      INDEX_xml_names.tsv
   Mod/
-    ModInfo.xml
-    PowerStones.dll
     Config/
       XUi_InGame/windows.xml   (пустая заглушка; карточка XUi не используется)
     UIAtlases/ItemIconAtlas/
-  Source/
-    PowerStones.csproj
-    Commands/
-    Generation/
-    Patches/
-    Runtime/
+    ModInfo.xml
+    PowerStones.dll
+    README.md
+    Source/
+      Commands/
+      Generation/
+      Patches/
+      Runtime/
+      PowerStones.csproj
+    Tools/
+      gen_buffs.py
+      Tests/
+        Harness.cs
+        GameStubs.cs
   Scripts/
+    GIT_MENU.ps1
     COMMIT_DEV.ps1
+    validate_project.py
     package_mod.py
     publish_to_github.ps1
-    validate_project.py
-  Tests/
-    Fixtures/
+  Tests/Fixtures/
   Tools/
-    Tests/
-    gen_buffs.py
+    gen_buffs.py               # compatibility wrapper
 ```
 
-## Назначение основных корневых папок
+## Назначение
 
-- `7dtd_kit/` — публично доступный read-only справочник базовой игры; по его README набор относится к 7 Days to Die 3.50 (build 16). Проверяйте совместимость с фактическим build владельца.
-- `AI/` — инструкции, контекст, архитектура, статус и рабочий процесс ИИ.
-- `Mod/` — только runtime-пакет PowerStones для установки в игру.
-- `Source/` — исходный код самого PowerStones.
-- `Scripts/`, `Tools/`, `Tests/` — разработка, проверки, генерация и тестовые данные.
+- `Mod/Source/` — единственные актуальные исходники C# и единственный `.csproj`.
+- `Mod/Config/` и `Mod/UIAtlases/` — runtime-ресурсы игрового мода.
+- `Mod/PowerStones.dll` — собранная DLL, устанавливаемая в игру.
+- `Mod/Tools/` — канонический генератор `buffs.xml` и актуальный Harness с заглушками.
+- `Scripts/` — проверка и упаковка runtime-пакета, а также меню локального Git.
+- `Tools/gen_buffs.py` — старый путь запуска, оставленный как wrapper к `Mod/Tools/gen_buffs.py`.
+- `Tests/Fixtures/` — текстовые фикстуры.
+- `7dtd_kit/` — справочник базовой игры, read-only и не часть мода.
 
-Внутри `7dtd_kit/` есть два файла с одинаковым содержимым и Git blob SHA: `00_ATLAS.md` и `7dtd_atlas/00_ATLAS.md`. Оба пути сохранены; не удаляйте один из них без отдельной проверки зависимостей.
-
-См. `AI/AI_START_HERE.md` для порядка чтения и `AI/LOCAL_REFERENCE_SETUP.md` для правил доступа к справочникам.
+Корневой `Tools/Tests/` с устаревшими копиями Harness/GameStubs удалён из актуальной структуры после переноса единственной тестовой базы в `Mod/Tools/Tests/`.

@@ -98,6 +98,7 @@ namespace PowerStones.Generation
             ItemMeta.SetInt(iv, KeyCount, roll.Buffs.Count);
             ItemMeta.SetString(iv, KeyBuffs, SerializeBuffs(roll.Buffs));
             ItemMeta.SetString(iv, KeyUid, Guid.NewGuid().ToString("N"));
+            StoneIntegration.Write(iv, roll);   // ps_bag_drop_bonus / ps_stone_collector / ps_vampirism_level
         }
 
         public static bool IsStone(ItemValue iv)

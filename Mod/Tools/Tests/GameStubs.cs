@@ -39,6 +39,7 @@ public class ItemClass
 }
 public class ItemValue
 {
+    public static ItemValue None = new ItemValue { type = 0 };
     public int type = 1; public ushort Quality { get; set; }
     public ItemValue[] Modifications = new ItemValue[0];
     public ItemClass ItemClass { get { return new ItemClass(); } }
@@ -76,4 +77,4 @@ public class XUiC_ItemActionList : XUiController { public void AddActionListEntr
 public class Recipe { public int itemValueType, count; public float craftingTime; public bool IsScrap; public System.Collections.Generic.List<ItemStack> ingredients = new System.Collections.Generic.List<ItemStack>(); }
 public static class Localization { public static string Get(string k, bool ci = false, string lang = null) { return k; } }
 public class EntityPlayerLocal { }
-public class GameManager { public static void ShowTooltip(EntityPlayerLocal p, string text, bool now = false, bool pin = false, float timeout = 0f) { } }
+public class GameManager { public static GameManager Instance = new GameManager(); public object World = new object(); public static void ShowTooltip(EntityPlayerLocal p, string text, bool now = false, bool pin = false, float timeout = 0f) { } }

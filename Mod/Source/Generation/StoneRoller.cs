@@ -25,14 +25,11 @@ namespace PowerStones.Generation
 
     /// <summary>
     /// Чистая логика ролла камня (без зависимостей от игры → тестируется отдельно).
-    /// Порядок по ТЗ §4: размер → звёзды → число бафов → выбор бафов → значения → цвет.
+    /// Порядок: размер → звёзды (Stoneluck, Soft Pity; «Коллекционер камней» на размер и звёзды НЕ влияет) → число бафов → выбор бафов (редкость от Stoneluck) → значения → цвет.
     /// Все методы принимают Random; null = <see cref="StoneRng.Shared"/>.
     /// </summary>
     public static class StoneRoller
     {
-        // Базовый вес каждого бафа = вес категории / число бафов этой категории в пуле.
-        private static readonly Dictionary<StoneSize, double[]> _baseWeights = BuildBaseWeights();
-
         static StoneRoller()
         {
             string err;
@@ -41,79 +38,98 @@ namespace PowerStones.Generation
 
         // ------------------------------------------------------------------ полный ролл
 
-        /// <summary>Полный ролл. size == null → случайный размер; stars == null → случайные звёзды.</summary>
-        public static StoneRoll Roll(Random rng = null, StoneSize? size = null, int? stars = null, bool collector = false)
+        /// <summary>Совместимость с 0.4.1: Luck 100, без Soft Pity.</summary>
+        public static StoneRoll Roll(Random rng = null, StoneSize? size = null, int? stars = null)
+        {
+            return Roll(rng, GenerationContext.Legacy(), size, stars);
+        }
+
+        /// <summary>
+        /// ЕДИНАЯ точка генерации. size/stars заданы → ролл «принудительный» (команды выдачи): Soft Pity не применяется и не меняется.
+        /// Счётчик Pity меняется только если и размер, и звёзды выпали случайно и у контекста есть хранилище.
+        /// </summary>
+        public static StoneRoll Roll(Random rng, GenerationContext ctx, StoneSize? size = null, int? stars = null)
         {
             rng = rng ?? StoneRng.Shared;
+            ctx = ctx ?? GenerationContext.Legacy();
+            double luck = ctx.EffectiveLuck;
+
+            GenerationTrace tr = new GenerationTrace
+            {
+                Source = ctx.Source, PlayerName = ctx.PlayerName, PlayerLevel = ctx.PlayerLevel, BaseLuck = ctx.BaseLuck,
+                PotionActive = ctx.PotionActive, EffectiveLuck = ctx.EffectiveLuck,
+                SizeBase = LuckTables.SizeProbs(StoneLuck.LegacyLuck), StarsBase = LuckTables.StarProbs(StoneLuck.LegacyLuck),
+                SizeLuck = LuckTables.SizeProbs(luck), StarsLuck = LuckTables.StarProbs(luck),
+                Rarity = LuckTables.RarityProbs(luck), UniqueCoefficient = LuckTables.UniqueCoefficient(luck),
+                Forced = size.HasValue || stars.HasValue
+            };
 
             StoneRoll roll = new StoneRoll();
-            roll.Size = size.HasValue ? size.Value : RollSize(rng, collector);
+            roll.Size = size.HasValue ? size.Value : (StoneSize)Sample(rng, tr.SizeLuck);
+            roll.Size = (StoneSize)Math.Max(0, Math.Min(2, (int)roll.Size));
+
+            double[] starP = tr.StarsLuck;
+            tr.PityEnabled = ctx.Pity != null && !tr.Forced;
+            tr.PityBefore = ctx.Pity != null ? ctx.Pity.Streak : 0;
+            tr.PityWasActive = tr.PityEnabled && SoftPity.IsActive(tr.PityBefore);
+            if (tr.PityEnabled)
+            {
+                bool applied;
+                starP = SoftPity.Apply(roll.Size, starP, tr.PityBefore, out applied);
+                tr.PityApplied = applied;
+                tr.PityMultiplier = SoftPity.Multiplier(tr.PityBefore);
+            }
+            tr.StarsFinal = starP;
+
             roll.Stars = stars.HasValue
                 ? Math.Max(StoneConfig.MinStars, Math.Min(StoneConfig.MaxStars, stars.Value))
-                : RollStars(rng, collector);
-            roll.Buffs = RollBuffs(rng, roll.Size, roll.Stars);
+                : Sample(rng, starP) + 1;
+
+            roll.Buffs = RollBuffs(rng, roll.Size, roll.Stars, tr.Rarity);
             roll.Color = RollColor(rng);
+
+            tr.Size = roll.Size; tr.Stars = roll.Stars;
+            tr.GoodResult = SoftPity.IsGood(roll.Size, roll.Stars);
+            if (tr.PityEnabled)
+            {
+                ctx.Pity.Streak = tr.GoodResult ? 0 : tr.PityBefore + 1;
+                tr.PityReset = tr.GoodResult && tr.PityBefore > 0;
+            }
+            tr.PityAfter = ctx.Pity != null ? ctx.Pity.Streak : 0;
+
+            List<BuffCategory> cats = new List<BuffCategory>(); List<string> uniq = new List<string>();
+            foreach (StoneBuff b in roll.Buffs)
+            {
+                BuffDef d = b.Def; if (d == null) continue;
+                cats.Add(d.Category);
+                if (d.IsUnique) uniq.Add(d.EffectKey + (d.Kind == BuffKind.Level ? ":" + b.Raw : ""));
+            }
+            tr.BuffRarity = cats.ToArray(); tr.Uniques = uniq.ToArray();
+            roll.Trace = tr;
             return roll;
+        }
+
+        /// <summary>Выбор индекса по вероятностям (сумма ≈ 1).</summary>
+        public static int Sample(Random rng, double[] p)
+        {
+            double x = rng.NextDouble(), acc = 0;
+            for (int i = 0; i < p.Length; i++) { acc += p[i]; if (x < acc) return i; }
+            for (int i = p.Length - 1; i >= 0; i--) if (p[i] > 0) return i;
+            return p.Length - 1;
         }
 
         // ------------------------------------------------------------------ 1. размер
 
-        public static StoneSize RollSize(Random rng, bool collector = false)
+        public static StoneSize RollSize(Random rng, double luck = StoneLuck.LegacyLuck)
         {
-            if (!collector)
-            {
-                int r = rng.Next(StoneConfig.SizeWeightTotal);           // 0..999
-                if (r < StoneConfig.SizeWeightSmall) return StoneSize.Small;
-                if (r < StoneConfig.SizeWeightSmall + StoneConfig.SizeWeightMedium) return StoneSize.Medium;
-                return StoneSize.Large;
-            }
-            // Коллекционер: шансы medium и large × 1.3 (умножение, ТЗ §9.3); small забирает остаток.
-            double m = StoneConfig.SizeWeightMedium * StoneConfig.CollectorRollMult;
-            double l = StoneConfig.SizeWeightLarge * StoneConfig.CollectorRollMult;
-            double total = StoneConfig.SizeWeightTotal;
-            double x = rng.NextDouble() * total;
-            double smallW = Math.Max(0.0, total - m - l);
-            if (x < smallW) return StoneSize.Small;
-            if (x < smallW + m) return StoneSize.Medium;
-            return StoneSize.Large;
+            return (StoneSize)Sample(rng, LuckTables.SizeProbs(luck));
         }
 
         // ------------------------------------------------------------------ 2. звёзды
 
-        public static int RollStars(Random rng, bool collector = false)
+        public static int RollStars(Random rng, double luck = StoneLuck.LegacyLuck)
         {
-            if (!collector)
-            {
-                int r = rng.Next(StoneConfig.StarWeightTotal);           // 0..999
-                int acc = 0;
-                for (int i = 0; i < StoneConfig.StarWeights.Length; i++)
-                {
-                    acc += StoneConfig.StarWeights[i];
-                    if (r < acc) return i + 1;
-                }
-                return StoneConfig.MaxStars; // недостижимо при корректной сумме
-            }
-            // Коллекционер: веса звёзд > 3 (т.е. 4★ и 5★) × 1.3, остальные сжимаются, сумма сохраняется.
-            double[] w = new double[StoneConfig.StarWeights.Length];
-            double boosted = 0.0, others = 0.0;
-            for (int i = 0; i < w.Length; i++)
-            {
-                w[i] = StoneConfig.StarWeights[i];
-                if (i + 1 >= StoneConfig.CollectorMinStars) boosted += w[i]; else others += w[i];
-            }
-            double newBoosted = Math.Min(StoneConfig.StarWeightTotal, boosted * StoneConfig.CollectorRollMult);
-            double kBoost = boosted > 0 ? newBoosted / boosted : 1.0;
-            double kOther = others > 0 ? (StoneConfig.StarWeightTotal - newBoosted) / others : 0.0;
-            for (int i = 0; i < w.Length; i++) w[i] *= (i + 1 >= StoneConfig.CollectorMinStars) ? kBoost : kOther;
-
-            double x = rng.NextDouble() * StoneConfig.StarWeightTotal;
-            double accum = 0.0;
-            for (int i = 0; i < w.Length; i++)
-            {
-                accum += w[i];
-                if (x < accum) return i + 1;
-            }
-            return StoneConfig.MaxStars;
+            return Sample(rng, LuckTables.StarProbs(luck)) + 1;
         }
 
         // ------------------------------------------------------------------ 3. число бафов (ТЗ §3.1)
@@ -126,11 +142,22 @@ namespace PowerStones.Generation
 
         // ------------------------------------------------------------------ 4. выбор бафов
 
-        public static List<StoneBuff> RollBuffs(Random rng, StoneSize size, int stars)
+        /// <summary>
+        /// Вес бафа = вероятность его категории (зависит от Stoneluck) / число доступных бафов категории в пуле.
+        /// «Доступен» = звёзд хватает (Вампиризм ур.3 — с 2★), поэтому доля категории не искажается.
+        /// Предпочтения сочетаний (повторы ×0.35, единичные не повторяются) не менялись.
+        /// </summary>
+        public static List<StoneBuff> RollBuffs(Random rng, StoneSize size, int stars, double[] rarity = null)
         {
+            rarity = rarity ?? LuckTables.RarityProbs(StoneLuck.LegacyLuck);
             IList<BuffDef> pool = StoneBuffPools.ForSize(size);
-            double[] baseW = _baseWeights[size];
             int count = BuffCount(size, stars);
+
+            int[] perCat = new int[3];
+            for (int i = 0; i < pool.Count; i++) if (pool[i].MinStars <= stars) perCat[(int)pool[i].Category]++;
+            double[] baseW = new double[pool.Count];
+            for (int i = 0; i < pool.Count; i++)
+                baseW[i] = pool[i].MinStars <= stars ? rarity[(int)pool[i].Category] / perCat[(int)pool[i].Category] : 0.0;
 
             List<StoneBuff> result = new List<StoneBuff>(count);
             int[] taken = new int[pool.Count];
@@ -157,7 +184,6 @@ namespace PowerStones.Generation
                     acc += w[i];
                     if (pick < acc && w[i] > 0.0) { chosen = i; break; }
                 }
-                // защита от попадания на нулевой вес из-за округления
                 while (w[chosen] <= 0.0 && chosen > 0) chosen--;
 
                 taken[chosen]++;
@@ -190,6 +216,7 @@ namespace PowerStones.Generation
         /// <summary>Значение (Raw, со знаком). Единичные → 1. Проценты шагом 1 п.п.; реген шагом 0.1.</summary>
         public static int RollValue(Random rng, BuffDef def, int stars)
         {
+            if (def.Kind == BuffKind.Level) return RollLevel(rng, def, stars);
             if (def.IsSingle) return 1;
 
             int lo, hi;
@@ -200,6 +227,20 @@ namespace PowerStones.Generation
         }
 
         // ------------------------------------------------------------------ 7. цвет
+
+        /// <summary>Уровень Вампиризма среди допустимых для размера и звёзд (StoneConfig.VampirismLevels), равновероятно.</summary>
+        public static int RollLevel(Random rng, BuffDef def, int stars)
+        {
+            List<int> levels = AllowedVampirismLevels(def.Pool, stars);
+            return levels.Count == 0 ? 1 : levels[rng.Next(levels.Count)];
+        }
+
+        public static List<int> AllowedVampirismLevels(StoneSize size, int stars)
+        {
+            List<int> l = new List<int>();
+            foreach (int[] row in StoneConfig.VampirismLevels) if (row[0] == (int)size && stars >= row[2]) l.Add(row[1]);
+            return l;
+        }
 
         /// <summary>Яркий случайный цвет: HSV, S∈[0.70,1], V∈[0.85,1] — не серый и не тёмный.</summary>
         public static StoneRgb RollColor(Random rng)
@@ -232,33 +273,5 @@ namespace PowerStones.Generation
             return (byte)Math.Max(0, Math.Min(255, i));
         }
 
-        // ------------------------------------------------------------------ служебное
-
-        private static double CategoryWeight(BuffCategory c)
-        {
-            switch (c)
-            {
-                case BuffCategory.Ordinary: return StoneConfig.CategoryWeightOrdinary;
-                case BuffCategory.Rare:     return StoneConfig.CategoryWeightRare;
-                default:                    return StoneConfig.CategoryWeightVeryRare;
-            }
-        }
-
-        private static Dictionary<StoneSize, double[]> BuildBaseWeights()
-        {
-            Dictionary<StoneSize, double[]> map = new Dictionary<StoneSize, double[]>();
-            foreach (StoneSize size in new[] { StoneSize.Small, StoneSize.Medium, StoneSize.Large })
-            {
-                IList<BuffDef> pool = StoneBuffPools.ForSize(size);
-                int[] perCat = new int[3];
-                for (int i = 0; i < pool.Count; i++) perCat[(int)pool[i].Category]++;
-
-                double[] w = new double[pool.Count];
-                for (int i = 0; i < pool.Count; i++)
-                    w[i] = CategoryWeight(pool[i].Category) / perCat[(int)pool[i].Category];
-                map[size] = w;
-            }
-            return map;
-        }
     }
 }

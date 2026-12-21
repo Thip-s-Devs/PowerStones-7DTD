@@ -83,10 +83,26 @@ namespace PowerStones.Generation
         // ------------------------------------------------------------------
         // 8. ПРОЧЕЕ
         // ------------------------------------------------------------------
-        // ---- Коллекционер камней (ТЗ §9.3): умножение исходных шансов, не прибавление п.п. ----
-        public const double CollectorBagDropMult   = 1.25;  // шанс мешочка при убийстве самим игроком
-        public const double CollectorRollMult      = 1.30;  // шанс medium / large / (звёзды > 3)
-        public const int    CollectorMinStars      = 4;     // «больше трёх звёзд» = 4★ и 5★
+        // Старые множители Коллекционера (CollectorBagDropMult 1.25, CollectorRollMult 1.30, CollectorMinStars 4) УДАЛЕНЫ:
+        // новый «Коллекционер камней» работает только на мешочки (ZombiePouch / CraftPouch) и не влияет на размер, звёзды и Stoneluck.
+
+        // ---- Вампиризм (ps_vampirism_level): допустимые уровни. Контракт с модулем 3. ----
+        // {размер, уровень, минимум звёзд}: ур.1 — средний от 1★, ур.2 — средний от 4★, ур.3 — большой от 2★.
+        // Если допустимо несколько уровней (средний 4★+), выбирается равновероятно [ASSUMED].
+        public static readonly int[][] VampirismLevels =
+        {
+            new[] { (int)StoneSize.Medium, 1, 1 },
+            new[] { (int)StoneSize.Medium, 2, 4 },
+            new[] { (int)StoneSize.Large,  3, 2 },
+        };
+
+        /// <summary>Минимум звёзд, с которых вампиризм вообще возможен на камне этого размера (0 → недоступен: 99).</summary>
+        public static int VampirismMinStars(StoneSize size)
+        {
+            int min = 99;
+            foreach (int[] row in VampirismLevels) if (row[0] == (int)size) min = Math.Min(min, row[2]);
+            return min;
+        }
 
         /// <summary>Запасной носитель: если powerStone* ещё не объявлены (XML не загрузился), metadata едет на нём.</summary>
         public const string TestCarrier = "modArmorPlatingBasic";
@@ -126,6 +142,9 @@ namespace PowerStones.Generation
             for (int size = 0; size < 3; size++)
                 if (BuffCountTable[size].Length != MaxStars)
                 { error = "BuffCountTable row " + size + " must have 5 entries"; return false; }
+
+            string luckErr;
+            if (!LuckTables.SelfCheck(out luckErr)) { error = luckErr; return false; }
 
             error = null;
             return true;

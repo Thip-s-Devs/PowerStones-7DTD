@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!-- Пустая заглушка. Раньше здесь был XUi-блок карточки описания камня (psStoneCard, привязки ps_*).
-     Он не отрисовывался в игре и оставлял описание пустым, поэтому описание теперь выводится обычным текстом
-     через VisualPatch.BindingPostfix. Файл можно удалить; пустой <configs> ничего в игре не меняет. -->
+<!-- «Удача» в окне персонажа, вкладка статистики (stats1), в той же таблице, где «Опыт до следующего уровня» и «Поиск добычи».
+     Таблица CharacterFrameWindow состоит из строк player_stats_entry (textcontent = название, valuecontent = значение); после
+     ванильных строк идут пустые строки-заполнители. Первая пустая строка получает наши привязки; стиль, высота и чередование
+     цветов остаются ванильными. Привязки {psstoneluck...} отдаёт LuckUi (C#):
+       строка: Удача | ЭФФЕКТИВНАЯ удача (база Min(уровень x 2, 1000) + зелье +10% + баффы камней «Удача», не выше 1100).
+     Значение пересчитывается на тике (2 Гц), поэтому меняется вместе с зельем и экипировкой.
+     Раньше было две строки («Удача камней» и «Эффективная удача»); вторая убрана. -->
 <configs>
+  <set xpath="/windows/window[@name='CharacterFrameWindow']//rect[@tab_key='stats1']/grid/player_stats_entry[@textcontent=''][1]/@textcontent">{psstonelucktitle}</set>
+  <set xpath="/windows/window[@name='CharacterFrameWindow']//rect[@tab_key='stats1']/grid/player_stats_entry[@valuecontent=''][1]/@valuecontent">{psstoneluckvalue}</set>
 </configs>

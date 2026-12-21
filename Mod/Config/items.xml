@@ -62,5 +62,41 @@
       <property name="CustomIcon" value="powerStonePouch"/>
       <property name="NoScrapping" value="true"/>
     </item>
+
+    <!-- Зелье удачи (Stoneluck): +10% к базовой удаче на 6 минут (бафф buffPowerStoneLuckPotion). Только тестовая выдача:
+         «stonegive N potion» или «give powerStoneLuckPotion». Рецептов, лута и торговли нет.
+         Механизм как у неизвестного камня и мешочка (проверен в игре): «Выпить» (OpenBundle) расходует 1 шт. и создаёт служебный предмет
+         powerStoneLuckPotionUsed; мод убирает его за <=0,05 с и вешает бафф. Всплывающее уведомление «получен предмет» для служебного
+         предмета подавляет PotionPopupPatch; если патч не встал, в уведомлении будет «Зелье удачи» с иконкой зелья, а не камня. Никаких effect_group, Eat и Tags: в первой версии такое
+         определение давало предмету слоты модификаций и косметику (покраску) и не позволяло стакаться. -->
+    <item name="powerStoneLuckPotion">
+      <property name="CreativeMode" value="Dev"/>
+      <property name="HoldType" value="45"/>
+      <property name="Meshfile" value="@:Other/Items/Misc/sackPrefab.prefab"/>
+      <property name="DropMeshfile" value="@:Other/Items/Misc/sack_droppedPrefab.prefab"/>
+      <property name="Material" value="MresourceSilverNugget"/>
+      <property name="Stacknumber" value="10"/>
+      <property name="Group" value="Resources"/>
+      <property name="CustomIcon" value="powerStoneLuckPotion"/>
+      <property name="DescriptionKey" value="powerStoneLuckPotionDesc"/>
+      <property name="NoScrapping" value="true"/>
+      <property class="Action0">
+        <property name="Class" value="OpenBundle"/>
+        <property name="Delay" value="0"/>
+        <property name="Create_item" value="powerStoneLuckPotionUsed"/>
+        <property name="Create_item_count" value="1"/>
+      </property>
+    </item>
+
+    <item name="powerStoneLuckPotionUsed">
+      <property name="CreativeMode" value="None"/>
+      <property name="HoldType" value="45"/>
+      <property name="Meshfile" value="@:Other/Items/Misc/sackPrefab.prefab"/>
+      <property name="DropMeshfile" value="@:Other/Items/Misc/sack_droppedPrefab.prefab"/>
+      <property name="Material" value="MresourceSilverNugget"/>
+      <property name="Stacknumber" value="1"/>
+      <property name="CustomIcon" value="powerStoneLuckPotion"/>
+      <property name="NoScrapping" value="true"/>
+    </item>
   </append>
 </configs>

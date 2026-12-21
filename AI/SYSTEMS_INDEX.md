@@ -1,23 +1,36 @@
-# Индекс систем и исходников
+# Индекс систем и исходников PowerStones
+
+Актуальные C#-исходники находятся в `Mod/Source/`. Корневого `Source/` в `main` нет.
 
 | Система | Основные файлы | Главные типы | Ответственность |
 |---|---|---|---|
-| Bootstrap / Harmony | `Source/Patches/Hooks.cs` | `PowerStonesMod`, `Hooks` | Инициализация мода, регистрация хуков, статус и тик |
-| Модели и конфигурация | `Source/Generation/StoneTypes.cs`, `StoneConfig.cs` | `StoneSize`, `BuffDef`, `StoneRoll`, `StoneConfig` | Типы данных и константы генерации |
-| Пулы бафов | `Source/Generation/StoneBuffPools.cs` | `StoneBuffPools` | Каталог эффектов по размеру, поиск по ID |
-| Генерация | `Source/Generation/StoneRoller.cs` | `StoneRng`, `StoneRoller` | Вероятности размера/звёзд, состав ролла, диапазоны, цвет |
-| Metadata и предметы | `Source/Generation/StoneMetadata.cs`, `StoneItemFactory.cs`, `StoneText.cs` | `StoneMetadata`, `StoneItemFactory`, `StoneText` | Сохранение ролла, создание ItemValue, tint и текст; категории и цвета бафов для карточки |
-| Экипировка | `Source/Runtime/Armor.cs` | `EquippedStone`, `Armor` | Сканирование брони, извлечение и возврат камней |
-| Runtime / CVar | `Source/Runtime/Runtime.cs`, `Totals.cs` | `Runtime`, `StudyFeedback`, `NewLife`, `PlaceholderSweep`, `StoneTotals`, `StatChannels` | Тик, агрегирование и передача статов в XML-баффы |
-| Игровые отражения и лог | `Source/Runtime/Core.cs` | `PsLog`, `Refl`, `G` | Логирование, reflection, доступ к игровым объектам |
-| Лут | `Source/Patches/LootPatches.cs` | `StoneState`, `LootPatch`, `BagDropPatch` | Лут-контейнеры, предметы-заготовки, шансы мешочков |
-| Бой | `Source/Patches/CombatPatches.cs` | `DamagePatch`, `KillPatch`, `AmmoPatch` | Патчи боевых механик |
-| UI | `Source/Patches/VisualPatches.cs`, `Source/Patches/ActionPatches.cs` | `VisualPatch` (`BindingPostfix`, `LogCard`), `ActionPatch` (`ListPostfix`) | Tint, названия, описание камня текстом (название, ★, бафы), подписи кнопок «Изучить»/«Открыть» |
-| Консоль | `Source/Commands/PsCommand.cs`, `Commands.cs` | `PsCommand`, `ConsoleCmd*` | Отладочные/пользовательские команды |
-| Конфигурация игры | `Mod/Config/` | XML-объявления | Предметы, модификаторы, баффы, лут, локализация |
-| Иконки | `Mod/UIAtlases/ItemIconAtlas/` | PNG | Базовые иконки камней |
-| Тесты | `Tools/Tests/`, `Tests/Fixtures/` | `Harness`, `GameStubs` | Проверки чистой логики через заглушки и фикстура |
+| Bootstrap / Harmony | `Mod/Source/Patches/Hooks.cs` | `PowerStonesMod`, `Hooks` | Инициализация мода, регистрация хуков, статусы и тик |
+| Модели / настройки | `Mod/Source/Generation/StoneTypes.cs`, `StoneConfig.cs` | `StoneSize`, `BuffDef`, `StoneRoll`, `StoneConfig` | Типы данных и параметры генерации |
+| Пулы бафов | `Mod/Source/Generation/StoneBuffPools.cs` | `StoneBuffPools` | Каталог эффектов по размеру и поиск по ID |
+| Генерация | `Mod/Source/Generation/StoneRoller.cs`, `StoneLuck.cs`, `SoftPity.cs` | `StoneRoller`, `LuckTables`, `SoftPity` | Ролл камней, удача и Soft Pity |
+| Метаданные / текст | `Mod/Source/Generation/StoneMetadata.cs`, `StoneItemFactory.cs`, `StoneText.cs` | `StoneMetadata`, `StoneItemFactory`, `StoneText` | Сохранение результата, создание предметов, названия и описания |
+| Экипировка / эффекты | `Mod/Source/Runtime/Armor.cs`, `Totals.cs`, `Vampirism.cs` | `Armor`, `StoneTotals`, `Vampirism` | Сканирование брони и применение эффектов камней |
+| Runtime / CVar | `Mod/Source/Runtime/Runtime.cs`, `LuckService.cs`, `StudyXp.cs` | `Runtime`, `LuckService`, `StudyXp` | Тик, удача, изучение и состояние игрока |
+| Лут / мешочки | `Mod/Source/Patches/LootPatches.cs`, `Mod/Source/Runtime/ZombiePouch.cs` | `LootPatch`, `ZombiePouch`, `PouchGrant` | Лут-контейнеры, мешочки и выдача камней |
+| Бой | `Mod/Source/Patches/CombatPatches.cs`, `VampirismPatch.cs` | `DamagePatch`, `VampirismPatch` | Боевые хуки и вампиризм |
+| UI / actions | `Mod/Source/Patches/VisualPatches.cs`, `ActionPatches.cs` | `VisualPatch`, `ActionPatch`, `Disassembler` | Названия, описания, действия и Scrap |
+| Консоль | `Mod/Source/Commands/` | `PsCommand`, `ConsoleCmd*` | Отладочные и пользовательские команды |
+| Runtime XML/CSV | `Mod/Config/` | XML/CSV | Предметы, бафы, лут и локализация |
+| Инструменты / тесты | `Mod/Tools/` | генератор, Harness | Генерация конфигурации и проверки чистой логики |
 
-## Точные методы
+## Поток инициализации / runtime
 
-Список типов и методов извлекается непосредственно из файлов `Source/`. Для полного контракта, типов аргументов и тел метода используйте исходник: краткие имена методов в этом индексе не являются заменой C# API reference.
+```text
+ModManager -> PowerStonesMod.InitMod -> Hooks.Install
+GameManager.Update -> Runtime.Tick -> Armor.Scan -> StoneTotals -> CVar / XML effects
+XUi actions -> ActionPatch / Disassembler
+Console -> commands
+```
+
+## Инварианты
+
+- `Mod/Source/PowerStones.csproj` — единственный текущий проект сборки.
+- Сборка проекта должна выдавать `Mod/PowerStones.dll`.
+- `ModInfo.xml` и `Hooks.Version` должны совпадать.
+- `StatChannels.All` должен быть согласован с `Mod/Tools/gen_buffs.py` и `Mod/Config/buffs.xml`.
+- `Mod/Source/`, `Mod/Tools/`, `AI/` и `7dtd_kit/` не входят в игровой ZIP.

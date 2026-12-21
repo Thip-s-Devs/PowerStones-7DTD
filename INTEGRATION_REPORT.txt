@@ -1,0 +1,150 @@
+INTEGRATION_REPORT — Агент 1: Stoneluck и генерация (PowerStones, база 0.4.1)
+================================================================================
+Версия проекта, Markdown-файлы, PowerStones.dll не менялись. Пути в ZIP — относительно папки проекта
+(с корневой папкой PowerStones/, как в исходном архиве).
+
+1. ЧТО РЕАЛИЗОВАНО
+------------------
+- BaseStoneluck = Min(Level × 2, 1000). Не хранится: считается из уровня (старые сейвы работают сами).
+  Пересчёт — по запросу и на существующем тике 2 Гц (Runtime.Tick), без новых циклов по игрокам.
+- Зелье удачи (предмет powerStoneLuckPotion + бафф buffPowerStoneLuckPotion): +10% базы, 360 с, потолок 1100.
+  Effective = Min(1100, round(Base × 1.1)). Эффективная считается от БАЗЫ, поэтому не суммируется;
+  stack_type=replace — повторный приём обновляет таймер. Бафф хранится игрой вместе с игроком.
+  Выдача только консолью: «stonegive N potion» (или vanilla give powerStoneLuckPotion). Рецептов/лута нет.
+- Таблицы вероятностей (размер, звёзды, редкость баффов) + линейная интерполяция — ОДНО место: Generation/StoneLuck.cs
+  (LuckTables). Строка Luck 100 берётся из старых констант StoneConfig (625/250/125; 678/288/15/10/9; 70/25/5) —
+  значения не дублируются.
+- Размер/звёзды/редкость в Roll берутся из таблиц по EffectiveLuck. Средний размер всегда 25%.
+- Уникальные свойства (extra_skill_point, new_life, stone_collector, новый vampirism) — баффы категории «Очень редкий»
+  в общем пуле → используют общую редкость БЕЗ дополнительного множителя. Коэффициент ×0.6/1/1.5/2/2.4 только
+  справочный (команда stoneluck). Ограничение «одно уникальное свойство на баф-слот/не повторяется» сохранено.
+- Soft Pity (Generation/SoftPity.cs). Счётчик — CVar игрока $ps_pity_streak.
+- Новые свойства: «Шанс выпадения мешочков» (обычный, во всех трёх пулах), «Вампиризм» (очень редкий, средний и большой пул).
+- Команды: stoneluck (новая), stonetest <N> [luck|compare] [pity=on|off] [seed=N] (расширена; stonetest и stonetest verify
+  работают как раньше), stonegive N potion.
+- Логи: инициализация, смена уровня/удачи, зелье (начало/конец), срабатывание/сброс Pity, ошибки; debug-блок
+  [PowerStones][DEBUG][Generate] (stonedebug on) с вероятностями до/после, коэффициентом уникальных, Pity до/после.
+
+2. ИЗМЕНЁННЫЕ И НОВЫЕ ФАЙЛЫ
+---------------------------
+Новые:
+  Source/Generation/StoneLuck.cs        Stoneluck, LuckTables (таблицы, интерполяция, коэффициент уникальных)
+  Source/Generation/SoftPity.cs         SoftPityConfig, SoftPity, PityStore, MemoryPityStore
+  Source/Generation/StoneGeneration.cs  GenerationContext, GenerationTrace, GenSource, StoneIntegration (контракт ключей)
+  Source/Generation/StoneSimulator.cs   симулятор для stonetest (настоящий StoneRoller.Roll, свой счётчик на сценарий)
+  Source/Runtime/LuckService.cs         LuckService, PlayerPityStore, LuckLog, LuckUi
+  Source/Commands/LuckCommands.cs       stoneluck, разбор/вывод симуляции, LuckCommandExtras
+  Tools/Tests/LuckTests.cs              проверки Stoneluck/Pity/интеграции (вызывается из Harness)
+Изменённые:
+  Source/Generation/StoneRoller.cs      Roll(rng, GenerationContext, size?, stars?) — единая точка; старый Roll(...) = Luck 100 без Pity
+  Source/Generation/StoneTypes.cs       BuffKind.Level, BuffDef.MinStars/IsUnique, StoneRoll.Trace
+  Source/Generation/StoneBuffPools.cs   + small/medium/large_bag_drop_bonus, medium/large_vampirism
+  Source/Generation/StoneConfig.cs      VampirismLevels (контракт уровней), SelfCheck таблиц удачи
+  Source/Generation/StoneMetadata.cs    запись контрактных ключей после ps_buffs
+  Source/Generation/StoneItemFactory.cs CreateRandom(GenerationContext)
+  Source/Generation/StoneText.cs        названия/цвета/формат новых свойств
+  Source/Runtime/Totals.cs              StoneTotals.BagDropBonus, StoneTotals.VampirismLevel (аддитивно)
+  Source/Runtime/Runtime.cs             LuckService.Tick/Reset; PlaceholderSweep роллит через контекст игрока
+  Source/Runtime/Core.cs                PsLog.DebugBlock (аддитивно)
+  Source/Patches/LootPatches.cs         ролл заготовки в контейнере через контекст открывшего игрока
+  Source/Patches/Hooks.cs               Register("luckui"), LuckService.Init()
+  Source/Commands/Commands.cs           stonetest N…, stonegive potion, случайный stonegive с удачей игрока
+  Config/items.xml, Config/buffs.xml (СГЕНЕРИРОВАН Tools/gen_buffs.py), Tools/gen_buffs.py, Config/Localization.csv
+  Tools/Tests/Harness.cs                размеры пулов 11/13/15, вызов LuckTests
+
+3. ФОРМУЛЫ И ПАРАМЕТРЫ
+----------------------
+Таблицы (контрольные точки Luck 0/100/500/1000/1100) — ровно как в ТЗ, между ними линейная интерполяция, затем
+нормализация до 100%:
+  Размер S/M/L; звёзды 1–5; редкость C/R/VR (см. ТЗ §5–7; в коде LuckTables.Size/Stars/Rarity).
+Выбор бафа: вес = P(категория | Luck) / число ДОСТУПНЫХ бафов категории в пуле; повтор ×0.35 и «единичные не
+повторяются» — как в 0.4.1. «Доступен» учитывает MinStars (Вампиризм ур.3 — с 2★), чтобы доля категории не искажалась.
+Soft Pity (SoftPityConfig):
+  Threshold = 25 неудач подряд; StepPerFailure = 0.02; MaxMultiplier = 3.0; MaxGoodProbability = 0.90; MaxStreak = 100000.
+  Хорошо: малый 5★; средний ≥3★; большой ≥2★ (баффы не учитываются).
+  После выбора размера (размер Pity НЕ меняет): Pg = сумма вероятностей хороших звёзд этого размера (уже с удачей и
+  Коллекционером); n = streak ≥ 25 ? streak − 25 + 1 : 0; M = min(3.0, 1 + 0.02·n);
+  Pg' = max(Pg, min(Pg·M, 0.90)); хорошие звёзды ×Pg'/Pg, плохие ×(1−Pg')/(1−Pg). Сумма всегда 1.
+  Первый затронутый ролл — следующий после 25 неудач (streak=25, ×1.02). Максимум ×3 достигается при streak=124.
+  Результат хороший → streak=0, иначе +1. Роллы с заданными size/stars (stonegive N small 3 и т.п.) Pity не трогают.
+Вампиризм (StoneConfig.VampirismLevels): ур.1 — средний от 1★; ур.2 — средний от 4★; ур.3 — большой от 2★; на малом
+  и на большом 1★ не выпадает. Если допустимо несколько уровней (средний 4★+) — выбор равновероятный [ASSUMED, к согласованию].
+«Шанс выпадения мешочков»: малый 3–8, средний 8–15, большой 20–30 (целые %, обычный бафф).
+
+4. МЕТАДАННЫЕ И ИДЕНТИФИКАТОРЫ
+------------------------------
+Источник истины остаётся ps_buffs ("id=значение;..."). Для контракта те же данные пишутся отдельными Integer-ключами
+(только если свойство есть; нет ключа = свойства нет):
+  ps_bag_drop_bonus   Integer, % (сумма, но на камне баф не повторяется — реально 1 значение; 3..8/8..15/20..30)
+  ps_stone_collector  Integer, 1
+  ps_vampirism_level  Integer, 1..3
+Идентификаторы BuffDef: small_/medium_/large_bag_drop_bonus (effect "bag_drop_bonus"); medium_vampirism, large_vampirism
+(effect "vampirism", BuffKind.Level, Raw = уровень); существующий large_stone_collector (effect "stone_collector").
+Существующие BuffDef.Id и MetadataVersion=1 не менялись; старые камни читаются как раньше, не перегенерируются.
+Прочее: CVar $ps_pity_streak; бафф buffPowerStoneLuckPotion; предмет powerStoneLuckPotion; ключи локализации
+powerStoneLuckPotion(+Desc), buffPowerStoneLuckPotion(Name|Desc|Tooltip), powerStoneLuckLabel, powerStoneLuckWithPotion.
+Важно: добавление нового обычного и нового уникального баффов меняет долю КАЖДОГО отдельного баффа внутри своей категории
+(суммы категорий — по таблицам). При Luck 100 вероятности размера/звёзд/редкости идентичны 0.4.1, но «какой именно
+обычный баф» теперь делится на 6/6/8 (было 5/5/7) — это неизбежно при добавлении нового баффа.
+
+5. КАК ПОДКЛЮЧАТЬСЯ МОДУЛЯМ 2 И 3
+---------------------------------
+Модуль 2 (мешочки / Коллекционер):
+  - Шанс мешочков от камней: Runtime.Local.BagDropBonus (локальный игрок) или Hooks.TotalsFor(player).BagDropBonus —
+    суммарный % по надетым камням, НЕ ограничен (кап решает модуль 2). Либо читать с предмета:
+    StoneIntegration.ReadKey(itemValue, StoneIntegration.KeyBagDropBonus).
+  - Коллекционер: уже есть StoneTotals.Collector и ключ ps_stone_collector; поведение (BagDropPatch/StoneConfig.Collector*) не
+    трогалось. Его влияние на размер/звёзды теперь применяется ПОВЕРХ вероятностей удачи (StoneRoller.SizeWithCollector /
+    StarsWithCollector) — менять не нужно.
+  - Любая новая генерация камней должна идти через StoneItemFactory.CreateRandom(GenerationContext.ForPlayer(игрок,
+    GenSource.<источник>, collector)) — тогда удача и Soft Pity применятся автоматически. Не считать вероятности самим.
+  - Строки в вывод «stoneluck»: LuckCommandExtras.Lines.Add(player => "BAGS: ...").
+Модуль 3 (Вампиризм):
+  - Уровень надетых камней: Runtime.Local.VampirismLevel / Hooks.TotalsFor(player).VampirismLevel (максимум, 0 = нет);
+    с предмета: StoneIntegration.ReadKey(itemValue, StoneIntegration.KeyVampirismLevel) (-1 нет) или
+    StoneIntegration.VampirismLevel(StoneRoll).
+  - Эффект «vampirism» в StoneTotals — только запись уровня; боевая логика не реализована.
+Конфликты слияния: Totals.cs (поля/case/SameAs/ToString), Core.cs, Hooks.cs, Commands.cs — правки аддитивные.
+
+6. ПРОВЕРКИ (ВЫПОЛНЕНЫ)
+-----------------------
+Среда: Mono mcs + заглушки игры (Tools/Tests/GameStubs.cs) — как у существующего Harness. Команда:
+  mcs -out:h.exe $(find Source Tools/Tests -name '*.cs' -not -path '*/obj/*'); mono h.exe  → ALL PASS, 95 проверок OK.
+Покрыто (LuckTests.cs + старые проверки Harness, которые продолжают проходить):
+  1 Luck 100 = вероятности 0.4.1 (точно, 1e-12); старые проверки Harness (large 100–150 на 1000 и т.д.) проходят.
+  2 Все контрольные значения трёх таблиц совпадают с ТЗ (набраны в тесте независимо).
+  3 Суммы = 100% при Luck 0..1100 с шагом 0.5.
+  4 Интерполяция (300, 750, 50, 1050); 1★ и «обычный» при 1000 ровно вдвое реже, чем при 100; коэффициенты уникальных.
+  5 Зелье: 500→550, 1000→1100, 100→110; база не меняется; потолок 1100; не суммируется.
+  6 Эмпирика НАСТОЯЩЕГО генератора на 300 000 камней при Luck 0/100/500/1000/1100: размер, звёзды и редкость первого
+    баффа в пределах шума (≤0.3 п.п.).
+  7 Pity: 0..24 не влияет; с 25 активен; сумма=1; без скачков; потолок 0.90 (гарантии нет, при streak 99999 остаются
+    неудачи); хорошая находка → 0, неудача → +1; размер не меняется; принудительные роллы счётчик не трогают.
+  8 Симулятор: детерминизм по seed, независимый счётчик на сценарий, потолок 100000, pity=off без срабатываний.
+  9 Вампиризм: допустимые уровни и ограничения по звёздам; бафф мешочков в диапазонах; ключи metadata записываются и
+    читаются; ps_buffs round-trip; старый камень 0.4.1 читается; существующие BuffDef.Id на месте.
+Пример (симулятор, 100 000 камней, seed 1; хорошие находки): Luck 100: Pity off 5.33% / maxfail 152, Pity on 5.59% / maxfail 99;
+Luck 0: 1.72% → 2.31%, maxfail 438 → 221. Время ~0.2 с на 100 000.
+
+7. НЕ ПРОВЕРЕНО (честно)
+------------------------
+- СБОРКА ПРОЕКТА: Assembly-CSharp.dll/Unity/Harmony недоступны, `dotnet build` net48 не запускался. Компиляция проверена только
+  mcs с заглушками. PowerStones.dll НЕ пересобран и в патч не входит — соберите на машине с игрой.
+- Всё, что идёт через настоящую игру: Config/items.xml (потребляемый предмет: Action1 Class=Eat + triggered_effect AddBuff —
+  синтаксис по памяти, нужно проверить, что предмет съедается и бафф добавляется), buffs.xml (stack_type=replace — убедиться, что
+  повторный приём обновляет таймер), иконка-заглушка (powerStoneUnknown с тинтом), сохранение/восстановление зелья после перезахода.
+- Счётчик Pity как CVar «$ps_pity_streak»: сохранение после выхода/реконнекта и особенно НЕсброс при смерти не проверялись в игре.
+  Страховка: если CVar оказался меньше значения сессии без нашего сброса — он восстанавливается (только в рамках сессии).
+- МУЛЬТИПЛЕЕР: серверная авторитетность не проверялась. Генерация идёт там же, где и раньше (PlaceholderSweep — на клиенте-владельце
+  игрока; контейнеры лута — где вызывается LootContainerOpened), счётчик — CVar игрока. Нужен тест хост+клиент и выделенный сервер;
+  возможно, потребуется перенести ролл «изучения» на сервер.
+- СТРОКА В ОКНЕ ПЕРСОНАЖА: реализованы привязки {psstoneluck} («Удача камней: 100») и {psstonepotion} («С зельем: 110», пусто без
+  зелья), кэш на тике, Harmony-патч на XUiC_Character*/XUiC_PlayerStat*/XUiC_Stats*. Строку в сам XUi-файл не добавлял: структура
+  ванильных окон мне недоступна, неверный xpath рискован. Для отображения интегратору надо добавить в нужное окно XUi
+  <label text="{psstoneluck}" .../> и <label text="{psstonepotion}" .../> в стиле соседних строк и убедиться, что контроллер окна
+  попадает под префиксы патча (в логе будет строка «UI-патч (удача камней): ...»; если её нет — Hooks.Status luckui=False).
+  Ошибка UI-хука на генерацию не влияет.
+- Консольные команды (вывод stoneluck, stonetest в реальной консоли, stonegive potion) в игре не запускались; форматирование
+  проверялось только через симулятор. Вывод компактный, но ширину консоли надо оценить визуально.
+- Расчёт Stoneluck сейчас привязан к Progression.Level локального/открывшего игрока; ник в debug-логе читается через рефлексию
+  (EntityName), при отсутствии подставляется entity#ID.

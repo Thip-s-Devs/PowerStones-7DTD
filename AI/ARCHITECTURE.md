@@ -1,79 +1,73 @@
-# Архитектура PowerStones (по фактическому дереву исходников)
+# Архитектура PowerStones — актуальная структура
 
-## 1. Вход и установка Harmony
+**Исходники:** `Mod/Source/`  
+**Runtime package:** `Mod/`  
+**Единственный C#-проект:** `Mod/Source/PowerStones.csproj`
 
-`Source/Patches/Hooks.cs` содержит `PowerStonesMod : IModApi`. `InitMod()` настраивает путь логирования из папки мода и вызывает `Hooks.Install()`. `Hooks.Install()` выполняет `StoneConfig.SelfCheck()`, создаёт Harmony instance и независимо регистрирует группы `tick`, `loot`, `bagdrop`, `damage`, `kill`, `ammo`, `tint`, `name`, `desc`, `ui`. Неудача одного патча записывается в статус и не должна останавливать установку остальных.
+## 1. Bootstrap и Harmony
 
-## 2. Игровой тик и эффекты экипировки
+`Mod/Source/Patches/Hooks.cs` содержит `PowerStonesMod : IModApi` и класс `Hooks`. `InitMod()` настраивает логирование и вызывает `Hooks.Install()`. Патчи регистрируются независимо: `tick`, `loot`, `bagdrop`, `damage`, `kill`, `ammo`, `tint`, `name`, `desc`, `ui`, `actions`. Статус каждой группы записывается для диагностики.
 
-`Hooks.PatchTick()` находит `GameManager.Update()` и добавляет `TickPostfix()`. Постфикс вызывает `Runtime.Tick()` с обработкой исключений. `Runtime.Tick()` ограничен интервалом 0,5 секунды реального времени. Он:
+## 2. Runtime / эффекты экипировки
 
-1. получает локального игрока и сбрасывает сессионное состояние при смене игрока;
-2. сканирует броню через `Armor.Scan()`;
-3. извлекает камни из сломанных элементов брони через `Armor.Eject()`;
-4. собирает `StoneRoll` и рассчитывает `StoneTotals`;
-5. синхронизирует CVar и XML-бафф через `SyncStats()`;
-6. вызывает `PlaceholderSweep.Run()` и `StudyFeedback.Tick()`;
-7. отслеживает уровень для бонуса очка навыка (`TrackLevel()`);
-8. обслуживает таймер `NewLife`.
+`Mod/Source/Runtime/Runtime.cs` содержит `Runtime.Tick()`. Тик ограничен интервалом примерно 0,5 секунды реального времени. Основная последовательность: получить локального игрока, проверить состояние сессии, просканировать броню (`Armor.Scan()`), получить `StoneRoll` из metadata, рассчитать `StoneTotals`, синхронизировать CVar и XML-бафф, обслужить специальные механики.
 
-Текущая реализация `PlaceholderSweep` — старое автоматическое преобразование: ищет предметы-основы без metadata в `bag`/`inventory`, создаёт случайный камень и заменяет `ItemStack.itemValue`. Это важно: не путать этот существующий путь с целевой ручной системой изучения из `PROJECT_CONTEXT.md`.
+Классы `StudyFeedback`, `NewLife` и `PlaceholderSweep` также находятся в `Runtime.cs`. `PlaceholderSweep` участвует в преобразовании промежуточных предметов в камни и в обработке результата открытия мешочка. При изменениях потока изучения обязательно проверять реальные условия запуска: не допускать нежелательного ролла от простого подбора/перемещения неизвестного предмета.
 
-## 3. Генерация и сохранение свойств камня
+## 3. Генерация и сохранение свойств
 
-Пакет `Source/Generation/` разделяет ответственность:
+Пакет `Mod/Source/Generation/` разделяет ответственность:
 
-- `StoneTypes.cs` — модели размеров, категорий, определений/значений бафов, цвета и результата ролла.
-- `StoneConfig.cs` — веса размеров/звёзд, количество бафов, редкость, окна значений, яркость цвета и проверки согласованности.
-- `StoneBuffPools.cs` — пулы допустимых эффектов по размеру, определения эффектов и индексация по ID.
-- `StoneRoller.cs` — выбор размера/звёзд, количества/набора бафов, значений и цвета.
-- `StoneMetadata.cs` — сериализация/десериализация результата в `ItemValue.Metadata`.
-- `StoneItemFactory.cs` — создание игровых предметов/стеков с rolled metadata, tint и display name.
-- `StoneText.cs` — названия, локализуемые подписи и представление бонусов.
+- `StoneTypes.cs` — типы размеров, категорий, бафов, RGB и результата ролла.
+- `StoneConfig.cs` — веса размеров/звёзд, количество бафов, окна значений и проверки.
+- `StoneBuffPools.cs` — допустимые эффекты по размеру и поиск по ID.
+- `StoneRoller.cs` — выбор размера/звёзд, состава бафов, значений и цвета.
+- `StoneMetadata.cs` — запись/чтение ролла в `ItemValue.Metadata`.
+- `StoneItemFactory.cs` — создание предметов/стеков с metadata, tint и display name.
+- `StoneText.cs` — названия, категории, цвета, строки эффектов, звёзды и разделители.
 
-Ключи metadata и идентификаторы бафов являются частью совместимости сохранений. Не переименовывайте их в рамках обычного рефакторинга.
+Идентификаторы бафов и `ps_*` metadata являются частью совместимости сохранений. Не переименовывайте их в обычном рефакторинге.
 
-## 4. Экипировка и сводные эффекты
+## 4. Экипировка, totals и XML-баф
 
-`Runtime/Armor.cs` находит модификации на слотах брони, читает готовые камни, рассчитывает итоги и извлекает камень при поломке брони (с возвратом в инвентарь/падением при необходимости — конкретное игровое поведение требует in-game проверки).
+`Mod/Source/Runtime/Armor.cs` сканирует экипировку, читает камни, рассчитывает итоги и возвращает камень при поломке брони. `Totals.cs` задаёт каналы CVar, суммирование и ограничения. `Runtime.cs` синхронизирует CVar с XML-бафом.
 
-`Runtime/Totals.cs` содержит список каналов CVar и агрегирует бонусы из камней, включая применение ограничений. `Runtime/Runtime.cs` обновляет CVar только при изменении значения и поддерживает особые механики `StudyFeedback` и `NewLife`.
-
-`Tools/gen_buffs.py` генерирует `Mod/Config/buffs.xml`: каждый канал переводится в биты CVar, а XML `passive_effect` + `CVarCompare` применяет соответствующие значения. Соответствие `StatChannels.All` ↔ таблица генератора ↔ `buffs.xml` должно сохраняться.
+Канонический генератор `Mod/Tools/gen_buffs.py` создаёт `Mod/Config/buffs.xml`. Согласованность между `StatChannels.All`, таблицей каналов генератора и XML обязательна. Корневой `Tools/gen_buffs.py` только перенаправляет запуск в канонический скрипт.
 
 ## 5. Harmony-патчи
 
-- `Patches/LootPatches.cs`: `StoneState`, `LootPatch`, `BagDropPatch`. Обрабатывает заготовки в loot container и шанс мешочка при смерти зомби; включает режим `stonebag`.
-- `Patches/CombatPatches.cs`: патчи урона/смерти/боеприпасов для специальных бонусов камней.
-- `Patches/VisualPatches.cs`: tint и UI-отображение (имя, описание, bindings). У каждого хука отдельный статус. Для изученного камня привязка описания (`itemdescription`/`description`/`itemdesc`) отдаёт `StoneText.DescriptionText` (название, звёзды с пустыми ☆, тёмная линия, строки бафов), а подсказка (`tooltip`) — `StoneText.TooltipText` (звёзды только в названии, без линии). При `stonedebug on` `LogCard` пишет в лог итоговый текст (один раз на уникальный текст).
-- `Patches/ActionPatches.cs`: подписи кнопок ванильного действия в списке действий предмета (`ListPostfix`): «Изучить» у `powerStoneUnknown`, «Открыть» у `powerStonePouch` (ключ `powerStoneActionOpenPouch`; ванильный `lblContextActionOpen` по-русски «Открыто» не меняется), а также Scrap-разборка (`Disassembler`).
-- `Generation/StoneText.cs`: помимо названий для консоли — категории бафов (`BuffGroup`, `TryGroupOf`), цвета категорий (яркая палитра), короткие подписи (`UiLabel`), значение (`UiValue`), строки `RowName`/`RowValue`, звёзды `StarsRow` (только ★) и `StarsRowFull` (★ и ☆ до пяти, для описания), линия `DividerLine` (длина `DividerLength`), `TooltipText` и `DescriptionText`. Формат `FormatBuff`/`DisplayName` для `stoneinfo` и логов не менялся.
-- `Patches/Hooks.cs`: регистрация и общие функции поиска/патчинга, определение последнего игрока-атакующего, получение totals.
+- `Patches/LootPatches.cs` — предметы-заготовки, контейнерный лут, мешочки и режим диагностики.
+- `Patches/CombatPatches.cs` — урон, смерть, боевые бонусы и расход боеприпасов.
+- `Patches/VisualPatches.cs` — tint, отображение названий, описаний и UI bindings.
+- `Patches/ActionPatches.cs` — подписи действий, обработка предметов и переписывание рецепта ванильного Scrap.
+- `Hooks.cs` — общие методы установки Harmony и статусы патчей.
 
-## 6. Команды и диагностика
+### Разборка
 
-`Commands/PsCommand.cs` — общая база консольных команд: проверка удалённого вызова, поиск локального игрока, выдача камней/вывод информации. `Commands/Commands.cs` — конкретные команды (`stonebag`, `stonegive`, `stonestats`, `stoneinfo`, `stonefx`, `ps_test_study_feedback`, `stonedebug`, `stonetest`, `stonescan`, `stonetype`, `stonecard [line N]` — тест текста описания/подсказки камней, подписей кнопок и длины линии).
+`ActionPatch.QueuePrefix()` вызывает `Disassembler.Rewrite()`. Патч распознаёт ванильный Scrap готового камня, задаёт результат в виде `powerStoneShard`, количество 1/2/3 по размеру и время 5 секунд. Тестировать отмену, чтобы убедиться, что ванильная очередь возвращает тот же исходный предмет.
 
-## 7. XML и assets
+### Действия «Изучить» и «Открыть»
 
-`Mod/Config/` — конфигурационные патчи игры: `items.xml`, `item_modifiers.xml`, `buffs.xml`, `loot.xml`, `recipes.xml`, `Localization.csv`. `Mod/Config/XUi_InGame/windows.xml` — пустая заглушка: прежний XUi-блок карточки описания (`psStoneCard`, привязки `ps_*`) не отрисовывался и оставлял описание пустым, поэтому текст описания теперь выводит `VisualPatch.BindingPostfix`. `Mod/UIAtlases/ItemIconAtlas/` содержит базовые PNG-иконки предметов. `Mod/ModInfo.xml` задаёт идентификатор и версию мода. `Mod/PowerStones.dll` — поставляемая собранная DLL из пользовательского архива; она не пересобиралась в ходе импорта.
+`ActionPatch.ListPostfix()` меняет подписи ванильных действий. Отдельно проверять фактическое исполнение действия и `PlaceholderSweep`: текст кнопки сам по себе не подтверждает целевое поведение.
 
-## 8. Карта потока
+## 6. Консоль и диагностика
 
-```text
-ModManager -> PowerStonesMod.InitMod -> Hooks.Install
-                                      |
-GameManager.Update -> TickPostfix -> Runtime.Tick
-                                      |-> Armor.Scan -> StoneMetadata.TryRead
-                                      |-> StoneTotals.From -> SyncStats -> CVar -> buffs.xml
-                                      |-> PlaceholderSweep (текущая старая логика)
-                                      |-> StudyFeedback / NewLife / TrackLevel
+`Mod/Source/Commands/PsCommand.cs` — базовая команда; `Commands.cs` — конкретные команды, включая выдачу, статистику, диагностику эффектов, проверку сохранения и `stonecard`.
 
-LootManager.LootContainerOpened -> LootPatch -> StoneItemFactory
-EntityAlive.dropItemOnDeath -> BagDropPatch
-Combat events -> CombatPatches
-XUi getters/bindings -> VisualPatch
-Console -> PsCommand / Commands
+## 7. Конфигурации и assets
+
+- `Mod/Config/` — `items.xml`, `item_modifiers.xml`, `buffs.xml`, `loot.xml`, `recipes.xml`, `Localization.csv` и XUi-конфигурации.
+- `Mod/UIAtlases/ItemIconAtlas/` — базовые PNG-иконки.
+- `Mod/ModInfo.xml` — имя и версия мода.
+- `Mod/PowerStones.dll` — собранная runtime DLL; проверять соответствие исходникам выбранного commit отдельно.
+- `Mod/README.md` — документация мода; не runtime-файл.
+
+## 8. Сборка и упаковка
+
+Единственный текущий проект — `Mod/Source/PowerStones.csproj` (`net48`, C# 7.3). Сборка из корня:
+
+```powershell
+dotnet build Mod/Source/PowerStones.csproj -c Release -p:GameDir="D:\Steam\steamapps\common\7 Days To Die"
 ```
 
-Диаграмма показывает высокоуровневые связи; точные сигнатуры и условия патчей следует читать непосредственно в соответствующем исходнике.
+Результат должен попасть в `Mod/PowerStones.dll`. Упаковщик `Scripts/package_mod.py` должен включать только `ModInfo.xml`, DLL, `Config/**`, `UIAtlases/**`. Исходники, инструменты, README и тесты не должны попадать в ZIP для игроков.

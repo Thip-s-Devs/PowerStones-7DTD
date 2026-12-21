@@ -27,7 +27,9 @@ namespace PowerStones.Generation
         /// <summary>HP/сек, Raw = десятые доли (Scale = 10).</summary>
         HpPerSecond = 1,
         /// <summary>Единичный баф без диапазона, Raw всегда = 1 («присутствует»).</summary>
-        Fixed = 2
+        Fixed = 2,
+        /// <summary>Уникальное свойство с уровнем (Вампиризм): Raw = уровень 1..3, на камне не повторяется.</summary>
+        Level = 3
     }
 
     /// <summary>Статическое описание бафа в пуле (диапазон, категория, шаг).</summary>
@@ -43,16 +45,21 @@ namespace PowerStones.Generation
         public readonly int MaxMag;         // верхняя граница модуля («сильнее» = больше модуль)
         public readonly int Step;           // шаг в единицах Raw
         public readonly int Scale;          // Value = Raw / Scale
+        public readonly int MinStars;       // баф может выпасть только на камне с таким числом звёзд и выше
 
         public BuffDef(string id, string effectKey, StoneSize pool, BuffCategory category,
-                       BuffKind kind, int sign, int minMag, int maxMag, int step, int scale)
+                       BuffKind kind, int sign, int minMag, int maxMag, int step, int scale, int minStars = 1)
         {
+            MinStars = minStars;
             Id = id; EffectKey = effectKey; Pool = pool; Category = category; Kind = kind;
             Sign = sign; MinMag = minMag; MaxMag = maxMag; Step = step; Scale = scale;
         }
 
         /// <summary>Единичный баф: фиксированный эффект, не повторяется на камне.</summary>
-        public bool IsSingle { get { return Kind == BuffKind.Fixed; } }
+        public bool IsSingle { get { return Kind == BuffKind.Fixed || Kind == BuffKind.Level; } }
+
+        /// <summary>Уникальное свойство (единичный баф): не растёт от размера/звёзд, не повторяется.</summary>
+        public bool IsUnique { get { return IsSingle; } }
 
         /// <summary>Сколько различных значений в диапазоне (1 для единичных).</summary>
         public int ValueCount
@@ -114,5 +121,7 @@ namespace PowerStones.Generation
         public int Stars;                       // 1..5
         public StoneRgb Color;
         public List<StoneBuff> Buffs = new List<StoneBuff>();
+        /// <summary>Только для логов/тестов; в metadata не пишется.</summary>
+        [NonSerialized] public GenerationTrace Trace;
     }
 }

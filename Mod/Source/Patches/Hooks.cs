@@ -27,7 +27,7 @@ namespace PowerStones
 
     public static class Hooks
     {
-        public const string Version = "0.4.1";
+        public const string Version = "0.4.2";
 
         /// <summary>Имя хука → встал ли он. Порядок вставки сохраняется для вывода.</summary>
         public static readonly List<KeyValuePair<string, bool>> Status = new List<KeyValuePair<string, bool>>();
@@ -55,6 +55,7 @@ namespace PowerStones
             Register("tick",     PatchTick());
             Register("loot",     LootPatch.Install(harmony));
             Register("bagdrop",  BagDropPatch.Install(harmony));
+            Register("vampirism", VampirismPatch.Install(harmony));
             Register("damage",   DamagePatch.Install(harmony));
             Register("kill",     KillPatch.Install(harmony));
             Register("ammo",     AmmoPatch.Install(harmony));
@@ -63,6 +64,9 @@ namespace PowerStones
             Register("desc",     VisualPatch.InstallDescription(harmony));
             Register("ui",       VisualPatch.InstallBindings(harmony));
             Register("actions",  ActionPatch.Install(harmony));
+            Register("luckui",   LuckUi.Install(harmony));
+            Register("popup",    PotionPopupPatch.Install(harmony));
+            LuckService.Init();
 
             PsLog.Info("PowerStones " + Version + " загружен. Хуки: " + StatusLine());
             if (!Ok("tick")) PsLog.Error("тик не встал — статы камней применяться не будут");

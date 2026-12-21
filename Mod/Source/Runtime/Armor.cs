@@ -216,12 +216,7 @@ namespace PowerStones
         public static bool GiveToPlayer(object player, ItemValue stone)
         {
             ItemStack stack = new ItemStack(stone, 1);
-            foreach (string holder in new[] { "bag", "inventory" })
-            {
-                object h = Refl.Get(player, holder);
-                object r;
-                if (h != null && Refl.TryCall(h, "AddItem", out r, stack) && (r == null || !(r is bool) || (bool)r)) return true;
-            }
+            if (PouchGrant.TryAddVerified(player, stack)) return true;     // успех подтверждён подсчётом, а не «AddItem ничего не вернул»
             return DropAtFeet(player, stack);
         }
 

@@ -52,6 +52,12 @@ namespace PowerStones
         public bool ExtraSkillPoint;
         public bool NewLife;
         public bool Collector;
+        /// <summary>ИНТЕГРАЦИЯ модуль 2: суммарный «Шанс выпадения мешочков» в % по надетым камням (ps_bag_drop_bonus). Не ограничен здесь.</summary>
+        public int BagDropBonus;
+        /// <summary>Сумма баффов «Удача» (stone_luck), %: прибавляется к бонусу удачи рядом с зельем (см. StoneLuck.Effective). Предела нет, итоговая удача ограничена 1100.</summary>
+        public int LuckBonus;
+        /// <summary>ИНТЕГРАЦИЯ модуль 3: максимальный уровень Вампиризма среди надетых камней, 0 = нет (ps_vampirism_level).</summary>
+        public int VampirismLevel;
         public int StoneCount;
 
         public int Get(string channel)
@@ -98,6 +104,9 @@ namespace PowerStones
                 case "extra_skill_point": ExtraSkillPoint = true; break;
                 case "new_life": NewLife = true; break;
                 case "stone_collector": Collector = true; break;
+                case "bag_drop_bonus": BagDropBonus += mag; break;
+                case "stone_luck": LuckBonus += mag; break;
+                case "vampirism": VampirismLevel = Math.Max(VampirismLevel, mag); break;
                 default:
                     if (Array.IndexOf(StatChannels.All, def.EffectKey) >= 0) AddCh(def.EffectKey, mag);
                     else PsLog.WarnOnce("fx.unknown." + def.EffectKey, "нет канала для эффекта " + def.EffectKey);
@@ -117,7 +126,8 @@ namespace PowerStones
         public bool SameAs(StoneTotals o)
         {
             if (o == null || StoneCount != o.StoneCount || AmmoSave != o.AmmoSave || Dodge != o.Dodge || Crit != o.Crit ||
-                ExtraSkillPoint != o.ExtraSkillPoint || NewLife != o.NewLife || Collector != o.Collector) return false;
+                ExtraSkillPoint != o.ExtraSkillPoint || NewLife != o.NewLife || Collector != o.Collector ||
+                BagDropBonus != o.BagDropBonus || LuckBonus != o.LuckBonus || VampirismLevel != o.VampirismLevel) return false;
             foreach (string ch in StatChannels.All) if (Get(ch) != o.Get(ch)) return false;
             return true;
         }
@@ -133,6 +143,9 @@ namespace PowerStones
             if (ExtraSkillPoint) sb.Append(" +SP");
             if (NewLife) sb.Append(" NewLife");
             if (Collector) sb.Append(" Collector");
+            if (BagDropBonus > 0) sb.Append(" bagDrop=").Append(BagDropBonus).Append('%');
+            if (LuckBonus > 0) sb.Append(" luck=+").Append(LuckBonus).Append('%');
+            if (VampirismLevel > 0) sb.Append(" vampirism=").Append(VampirismLevel);
             return sb.ToString();
         }
     }

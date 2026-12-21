@@ -23,6 +23,17 @@ namespace PowerStones
             catch (Exception) { FilePath = null; }
         }
 
+        /// <summary>Многострочный debug-блок: "[PowerStones][DEBUG][tag]" + тело. Только при stonedebug on.</summary>
+        public static void DebugBlock(string tag, string body)
+        {
+            if (!Debug) return;
+            string line = "[PowerStones][DEBUG][" + tag + "]\n" + body;
+            UnityEngine.Debug.Log(line);
+            if (FilePath == null) return;
+            try { File.AppendAllText(FilePath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + line.Replace("\n", Environment.NewLine) + Environment.NewLine); }
+            catch (Exception) { FilePath = null; }
+        }
+
         public static void Warn(string msg) { Info("ВНИМАНИЕ " + msg); }
         public static void Error(string msg) { Info("ОШИБКА " + msg); }
         public static void Trace(string msg) { if (Debug) Info("DEBUG " + msg); }

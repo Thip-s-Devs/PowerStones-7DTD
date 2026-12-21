@@ -31,6 +31,8 @@ namespace PowerStones.Generation
             S("small_reload_speed",          "reload_speed",          V, +1,  5, 10); // №8
             S("small_melee_damage",          "melee_damage",          O, +1,  5, 10); // №9
             S("small_ranged_damage",         "ranged_damage",         R, +1,  5, 10); // №10
+            S("small_bag_drop_bonus",        "bag_drop_bonus",        O, +1,  3,  8); // №11 Шанс выпадения мешочков (ps_bag_drop_bonus)
+            S("small_luck",                  "stone_luck",            R, +1,  3,  7); // №12 Удача: +% к удаче камней (Stoneluck); редкость «средне-высокая» = Rare
 
             // ---------------- ТЗ §6  Средний (11) ----------------
             // [ASSUMED] категории: 5 обычных / 4 редких / 2 очень редких
@@ -47,6 +49,10 @@ namespace PowerStones.Generation
             // №11 Реген 0.2–1.0 HP/сек, шаг 0.1 (ТЗ §6.1/§15.6: шаг не утверждён, принят из ТЗ §16.1)
             Add(new BuffDef("medium_health_regen", "health_regen", StoneSize.Medium, V,
                             BuffKind.HpPerSecond, +1, 2, 10, 1, 10));
+            M("medium_bag_drop_bonus",       "bag_drop_bonus",        O, +1,  8, 15); // №12 Шанс выпадения мешочков (ps_bag_drop_bonus)
+            M("medium_luck",                 "stone_luck",            R, +1,  8, 15); // №14 Удача
+            // №13 Вампиризм (уникальное): уровень 1 — от 1★, уровень 2 — от 4★ (см. StoneConfig.VampirismLevels)
+            Add(new BuffDef("medium_vampirism", "vampirism", StoneSize.Medium, V, BuffKind.Level, +1, 1, 3, 1, 1, StoneConfig.VampirismMinStars(StoneSize.Medium)));
 
             // ---------------- ТЗ §7  Большой — основные (7) = Ordinary [ASSUMED] ----------------
             L("large_max_health",        "max_health",        O, +1, 20, 40); // №1
@@ -56,6 +62,8 @@ namespace PowerStones.Generation
             L("large_trade_efficiency",  "trade_efficiency",  O, +1, 10, 30); // №5
             L("large_loot_stage",        "loot_stage",        O, +1, 10, 20); // №6
             L("large_experience",        "experience",        O, +1, 10, 30); // №7
+            L("large_bag_drop_bonus",    "bag_drop_bonus",    O, +1, 20, 30); // №8 Шанс выпадения мешочков (ps_bag_drop_bonus)
+            L("large_luck",              "stone_luck",        R, +1, 15, 30); // Удача (Rare: «средне-высокая» редкость, не единичный и не обычный)
 
             // ---------------- ТЗ §8  Большой — вероятностные (3) = Rare [ASSUMED] ----------------
             L("large_ammo_save_chance",  "ammo_save_chance",  R, +1,  5, 20); // №1 (8.1)
@@ -65,7 +73,9 @@ namespace PowerStones.Generation
             // ---------------- ТЗ §9  Большой — единичные (3) = VeryRare [ASSUMED] ----------------
             F("large_extra_skill_point", "extra_skill_point"); // 9.1
             F("large_new_life",          "new_life");          // 9.2
-            F("large_stone_collector",   "stone_collector");   // 9.3
+            F("large_stone_collector",   "stone_collector");   // 9.3 (ps_stone_collector)
+            // Вампиризм (ps_vampirism_level): уровень 3 — большой камень от 2★
+            Add(new BuffDef("large_vampirism", "vampirism", StoneSize.Large, V, BuffKind.Level, +1, 1, 3, 1, 1, StoneConfig.VampirismMinStars(StoneSize.Large)));
         }
 
         private static void S(string id, string fx, BuffCategory c, int sign, int min, int max)

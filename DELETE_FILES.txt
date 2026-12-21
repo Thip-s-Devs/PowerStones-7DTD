@@ -1,0 +1,9 @@
+Удалить только эти устаревшие дубли после применения patch (скрипт APPLY_PATCH.ps1 проверяет их blob SHA перед удалением):
+
+Tools/Tests/Harness.cs
+Tools/Tests/GameStubs.cs
+
+Актуальная тестовая копия остаётся в:
+
+Mod/Tools/Tests/Harness.cs
+Mod/Tools/Tests/GameStubs.cs
