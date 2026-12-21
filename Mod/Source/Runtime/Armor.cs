@@ -108,7 +108,7 @@ namespace PowerStones
             if (armor == null) return list;
             object cnt = Refl.Get(armor, "ModificationCount");
             object probe;
-            if (cnt is int && Refl.TryCall(armor, "GetModification", out probe, 0))
+            if (cnt is int && (int)cnt > 0 && Refl.TryCall(armor, "GetModification", out probe, 0))
             {
                 int n = (int)cnt;
                 for (int i = 0; i < n; i++) { object m; Refl.TryCall(armor, "GetModification", out m, i); list.Add(m as ItemValue); }

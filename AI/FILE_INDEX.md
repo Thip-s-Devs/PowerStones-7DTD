@@ -8,6 +8,7 @@ PowerStones-7DTD/
   7dtd_kit/                      # read-only справочник базовой игры
   AI/
     AI_START_HERE.md
+    NEW_ACCOUNT_CONTEXT.md
     AI_DEVELOPER_INSTRUCTIONS.md
     API_REFERENCE_INDEX.md
     ARCHITECTURE.md
@@ -22,7 +23,10 @@ PowerStones-7DTD/
     Archive/
   Mod/
     Config/
-      XUi_InGame/windows.xml   (пустая заглушка; карточка XUi не используется)
+      blocks.xml
+      recipes.xml
+      XUi/                      # окно станции и XUI-контроллер
+      XUi_InGame/               # группы окон игры
     UIAtlases/ItemIconAtlas/
     ModInfo.xml
     PowerStones.dll
@@ -32,6 +36,8 @@ PowerStones-7DTD/
       Generation/
       Patches/
       Runtime/
+        StoneWorkshop.cs
+        WorkshopUi.cs
       PowerStones.csproj
     Tools/
       gen_buffs.py

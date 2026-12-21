@@ -1,4 +1,4 @@
-// Установка Harmony-патчей. Каждый патч изолирован: не встал — отключается один эффект, мод и остальные патчи живут.
+// Ð£ÑÑ‚Ð°Ð½Ð¾Ð²ÐºÐ° Harmony-Ð¿Ð°Ñ‚Ñ‡ÐµÐ¹. ÐšÐ°Ð¶Ð´Ñ‹Ð¹ Ð¿Ð°Ñ‚Ñ‡ Ð¸Ð·Ð¾Ð»Ð¸Ñ€Ð¾Ð²Ð°Ð½: Ð½Ðµ Ð²ÑÑ‚Ð°Ð» â€” Ð¾Ñ‚ÐºÐ»ÑŽÑ‡Ð°ÐµÑ‚ÑÑ Ð¾Ð´Ð¸Ð½ ÑÑ„Ñ„ÐµÐºÑ‚, Ð¼Ð¾Ð´ Ð¸ Ð¾ÑÑ‚Ð°Ð»ÑŒÐ½Ñ‹Ðµ Ð¿Ð°Ñ‚Ñ‡Ð¸ Ð¶Ð¸Ð²ÑƒÑ‚.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -18,7 +18,7 @@ namespace PowerStones
                 Directory.CreateDirectory(dir);
                 PsLog.FilePath = Path.Combine(dir, "powerstones.log");
             }
-            catch (Exception e) { PsLog.Info("Файл лога недоступен: " + e.Message); }
+            catch (Exception e) { PsLog.Info("Ð¤Ð°Ð¹Ð» Ð»Ð¾Ð³Ð° Ð½ÐµÐ´Ð¾ÑÑ‚ÑƒÐ¿ÐµÐ½: " + e.Message); }
 
             try { Hooks.Install(); }
             catch (Exception e) { PsLog.Error("Hooks.Install: " + e); }
@@ -27,9 +27,9 @@ namespace PowerStones
 
     public static class Hooks
     {
-        public const string Version = "0.4.2";
+        public const string Version = "0.5.0";
 
-        /// <summary>Имя хука → встал ли он. Порядок вставки сохраняется для вывода.</summary>
+        /// <summary>Ð˜Ð¼Ñ Ñ…ÑƒÐºÐ° â†’ Ð²ÑÑ‚Ð°Ð» Ð»Ð¸ Ð¾Ð½. ÐŸÐ¾Ñ€ÑÐ´Ð¾Ðº Ð²ÑÑ‚Ð°Ð²ÐºÐ¸ ÑÐ¾Ñ…Ñ€Ð°Ð½ÑÐµÑ‚ÑÑ Ð´Ð»Ñ Ð²Ñ‹Ð²Ð¾Ð´Ð°.</summary>
         public static readonly List<KeyValuePair<string, bool>> Status = new List<KeyValuePair<string, bool>>();
         private static Harmony harmony;
 
@@ -66,15 +66,16 @@ namespace PowerStones
             Register("actions",  ActionPatch.Install(harmony));
             Register("luckui",   LuckUi.Install(harmony));
             Register("popup",    PotionPopupPatch.Install(harmony));
+            Register("workshopui", WorkshopUiPatch.Install(harmony));
             LuckService.Init();
 
-            PsLog.Info("PowerStones " + Version + " загружен. Хуки: " + StatusLine());
-            if (!Ok("tick")) PsLog.Error("тик не встал — статы камней применяться не будут");
+            PsLog.Info("PowerStones " + Version + " Ð·Ð°Ð³Ñ€ÑƒÐ¶ÐµÐ½. Ð¥ÑƒÐºÐ¸: " + StatusLine());
+            if (!Ok("tick")) PsLog.Error("Ñ‚Ð¸Ðº Ð½Ðµ Ð²ÑÑ‚Ð°Ð» â€” ÑÑ‚Ð°Ñ‚Ñ‹ ÐºÐ°Ð¼Ð½ÐµÐ¹ Ð¿Ñ€Ð¸Ð¼ÐµÐ½ÑÑ‚ÑŒÑÑ Ð½Ðµ Ð±ÑƒÐ´ÑƒÑ‚");
         }
 
         private static void Register(string key, bool ok) { Status.Add(new KeyValuePair<string, bool>(key, ok)); }
 
-        // ---------- общие помощники ----------
+        // ---------- Ð¾Ð±Ñ‰Ð¸Ðµ Ð¿Ð¾Ð¼Ð¾Ñ‰Ð½Ð¸ÐºÐ¸ ----------
 
         public static bool Patch(MethodBase target, Type holder, string prefix, string postfix)
         {
@@ -84,17 +85,17 @@ namespace PowerStones
                 harmony.Patch(target,
                     prefix == null ? null : new HarmonyMethod(holder, prefix),
                     postfix == null ? null : new HarmonyMethod(holder, postfix));
-                PsLog.Trace("патч: " + target.DeclaringType.Name + "." + target.Name);
+                PsLog.Trace("Ð¿Ð°Ñ‚Ñ‡: " + target.DeclaringType.Name + "." + target.Name);
                 return true;
             }
             catch (Exception e)
             {
-                PsLog.Error("патч " + (target == null ? "?" : target.DeclaringType.Name + "." + target.Name) + ": " + e.Message);
+                PsLog.Error("Ð¿Ð°Ñ‚Ñ‡ " + (target == null ? "?" : target.DeclaringType.Name + "." + target.Name) + ": " + e.Message);
                 return false;
             }
         }
 
-        /// <summary>Методы, объявленные именно в этом типе (без унаследованных), чтобы не патчить базу дважды.</summary>
+        /// <summary>ÐœÐµÑ‚Ð¾Ð´Ñ‹, Ð¾Ð±ÑŠÑÐ²Ð»ÐµÐ½Ð½Ñ‹Ðµ Ð¸Ð¼ÐµÐ½Ð½Ð¾ Ð² ÑÑ‚Ð¾Ð¼ Ñ‚Ð¸Ð¿Ðµ (Ð±ÐµÐ· ÑƒÐ½Ð°ÑÐ»ÐµÐ´Ð¾Ð²Ð°Ð½Ð½Ñ‹Ñ…), Ñ‡Ñ‚Ð¾Ð±Ñ‹ Ð½Ðµ Ð¿Ð°Ñ‚Ñ‡Ð¸Ñ‚ÑŒ Ð±Ð°Ð·Ñƒ Ð´Ð²Ð°Ð¶Ð´Ñ‹.</summary>
         public static List<MethodInfo> Declared(string typeName, params string[] methodNames)
         {
             List<MethodInfo> list = new List<MethodInfo>();
@@ -109,7 +110,7 @@ namespace PowerStones
         {
             Type gm = Refl.TypeByName("GameManager");
             MethodInfo m = gm == null ? null : gm.GetMethod("Update", Refl.Any | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
-            if (m == null) { PsLog.Error("не найден GameManager.Update"); return false; }
+            if (m == null) { PsLog.Error("Ð½Ðµ Ð½Ð°Ð¹Ð´ÐµÐ½ GameManager.Update"); return false; }
             return Patch(m, typeof(Hooks), null, "TickPostfix");
         }
 
@@ -118,18 +119,18 @@ namespace PowerStones
             try { Runtime.Tick(); } catch (Exception e) { PsLog.WarnOnce("tickpatch", e.ToString()); }
         }
 
-        // ---------- шанс ----------
+        // ---------- ÑˆÐ°Ð½Ñ ----------
 
         private static readonly Random rng = new Random(Environment.TickCount ^ Guid.NewGuid().GetHashCode());
 
-        /// <summary>true с вероятностью percent %.</summary>
+        /// <summary>true Ñ Ð²ÐµÑ€Ð¾ÑÑ‚Ð½Ð¾ÑÑ‚ÑŒÑŽ percent %.</summary>
         public static bool Chance(int percent)
         {
             if (percent <= 0) return false;
             lock (rng) return rng.NextDouble() * 100.0 < percent;
         }
 
-        // ---------- «кто убил»: последний игрок, ударивший жертву ----------
+        // ---------- Â«ÐºÑ‚Ð¾ ÑƒÐ±Ð¸Ð»Â»: Ð¿Ð¾ÑÐ»ÐµÐ´Ð½Ð¸Ð¹ Ð¸Ð³Ñ€Ð¾Ðº, ÑƒÐ´Ð°Ñ€Ð¸Ð²ÑˆÐ¸Ð¹ Ð¶ÐµÑ€Ñ‚Ð²Ñƒ ----------
 
         private static readonly Dictionary<int, int> lastAttacker = new Dictionary<int, int>();
 

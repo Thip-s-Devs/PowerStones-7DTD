@@ -32,3 +32,5 @@ buffPowerStoneLuckPotionTooltip,buffs,Buff,,,,"Newly studied stones are generate
 powerStoneLuckLabel,items,Item,,,,"Luck",,,,,,,,,,"Удача",,,
 powerStoneLuckWithPotion,items,Item,,,,"Effective luck",,,,,,,,,,"Эффективная удача",,,
 powerStoneLuckPotionUsed,items,Item,,,,"Stoneluck Potion",,,,,,,,,,"Зелье удачи",,,
+powerStonesWorkbench,blocks,Block,,,,Stone Modification Workbench,,,,,,,,,,Мастерская модификации камней,,,
+powerStonesWorkbenchDesc,blocks,Block,,,,Upgrade and reroll Power Stones at this workstation.,,,,,,,,,,"Улучшайте камни силы и перекручивайте их баффы на этой станции.",,,

@@ -1,16 +1,11 @@
-<?xml version="1.0" encoding="UTF-8" ?>
-<!-- Тестовые рецепты мешочка: любой ОДИН из двух металлов. -->
+﻿<?xml version="1.0" encoding="UTF-8" ?>
 <configs>
   <append xpath="/recipes">
-    <recipe name="powerStonePouch" count="1" craft_time="5">
-      <ingredient name="powerStoneShard" count="5"/>
-      <ingredient name="resourceRockSmall" count="100"/>
-      <ingredient name="resourceSilverNugget" count="3"/>
-    </recipe>
-    <recipe name="powerStonePouch" count="1" craft_time="5">
-      <ingredient name="powerStoneShard" count="5"/>
-      <ingredient name="resourceRockSmall" count="100"/>
-      <ingredient name="resourceGoldNugget" count="3"/>
+    <recipe name="powerStonesWorkbench" count="1" craft_time="30" tags="workbenchCrafting,packMuleCrafting">
+      <ingredient name="resourceForgedIron" count="20" />
+      <ingredient name="resourceRockSmall" count="100" />
+      <ingredient name="powerStoneShard" count="10" />
+      <ingredient name="powerStoneUnknown" count="5" />
     </recipe>
   </append>
 </configs>

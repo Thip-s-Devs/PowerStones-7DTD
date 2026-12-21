@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<configs><append xpath="/xui"><window_group name="workstation_powerStones" controller="PowerStonesWorkshopWindowGroup" open_backpack_on_open="false" close_compass_on_open="true" defaultselected="bp.content">
+  <window name="powerStonesWorkshopWindow" />
+  <window name="powerStonesInventoryWindow" />
+</window_group></append></configs>

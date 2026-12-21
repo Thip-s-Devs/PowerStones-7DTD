@@ -86,6 +86,13 @@ required = [
     SOURCE / "Runtime" / "Armor.cs",
     SOURCE / "Runtime" / "Core.cs",
     SOURCE / "Runtime" / "Runtime.cs",
+    SOURCE / "Runtime" / "StoneWorkshop.cs",
+    SOURCE / "Runtime" / "WorkshopUi.cs",
+    MOD / "Config" / "blocks.xml",
+    MOD / "Config" / "XUi" / "windows.xml",
+    MOD / "Config" / "XUi" / "xui.xml",
+    MOD / "Config" / "XUi_InGame" / "windows.xml",
+    MOD / "Config" / "XUi_InGame" / "xui.xml",
     SOURCE / "Runtime" / "Totals.cs",
     TOOLS / "gen_buffs.py",
     TOOLS / "Tests" / "Harness.cs",
@@ -122,7 +129,7 @@ try:
     declared_ids = set()
     for root in config_roots:
         for node in root.iter():
-            if node.tag in ("item", "item_modifier"):
+            if node.tag in ("item", "item_modifier", "block"):
                 item_id = node.attrib.get("name", "")
                 if item_id.startswith("powerStone"):
                     declared_ids.add(item_id)

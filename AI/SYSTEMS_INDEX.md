@@ -34,3 +34,4 @@ Console -> commands
 - `ModInfo.xml` и `Hooks.Version` должны совпадать.
 - `StatChannels.All` должен быть согласован с `Mod/Tools/gen_buffs.py` и `Mod/Config/buffs.xml`.
 - `Mod/Source/`, `Mod/Tools/`, `AI/` и `7dtd_kit/` не входят в игровой ZIP.
+| Станция модификации | `Mod/Source/Runtime/StoneWorkshop.cs`, `WorkshopUi.cs`, `Mod/Config/blocks.xml`, `recipes.xml`, `XUi/`, `XUi_InGame/` | `StoneWorkshop`, `XUiC_PowerStonesWorkshopWindowGroup` | Вход камня, операции reroll/upgrade, замки, цены, сохранение metadata и UI |

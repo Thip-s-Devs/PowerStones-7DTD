@@ -71,3 +71,11 @@ dotnet build Mod/Source/PowerStones.csproj -c Release -p:GameDir="D:\Steam\steam
 ```
 
 Результат должен попасть в `Mod/PowerStones.dll`. Упаковщик `Scripts/package_mod.py` должен включать только `ModInfo.xml`, DLL, `Config/**`, `UIAtlases/**`. Исходники, инструменты, README и тесты не должны попадать в ZIP для игроков.
+
+## 5.0 Рабочая станция модификации камней
+
+- `Runtime/StoneWorkshop.cs` реализует выбор валидного готового камня, апгрейд, перекрутку, замки, цены, списание осколков и сохранение результата.
+- `Runtime/WorkshopUi.cs` — `XUiC_PowerStonesWorkshopWindowGroup`: биндинги, состояние режимов, автообновление входа/баланса, сброс выбора и безопасное закрытие.
+- `Config/blocks.xml`, `recipes.xml` задают блок и крафт; `Config/XUi/` и `Config/XUi_InGame/` задают дерево и окно станции.
+- Разрушение станции: защитный Harmony prefix нормализует размер input slot array перед ванильным `TileEntityWorkstation.ReplacedBy`.
+- При изменениях проверять совместно C# и оба XUI XML: неверная привязка компонента может привести к ошибкам обновления окна.

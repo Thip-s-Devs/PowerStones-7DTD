@@ -8,8 +8,8 @@
 4. Для архитектуры открой `AI/ARCHITECTURE.md`, `AI/SYSTEMS_INDEX.md` и `AI/API_REFERENCE_INDEX.md`.
 5. Для рабочего процесса и проверок открой `AI/WORKFLOW.md` и `AI/TESTING.md`.
 6. Единственные актуальные исходники находятся в `Mod/Source/`. `Source/` в корне — устаревшая дублирующая копия, подлежащая удалению. Runtime-файлы находятся в `Mod/Config/`, `Mod/UIAtlases/`, `Mod/ModInfo.xml` и `Mod/PowerStones.dll`.
-7. Канонический генератор и C# Harness находятся в `Mod/Tools/`.
-8. `7dtd_kit/` — read-only справочник базовой игры; используй `README.md`, `FINDINGS.md`, `00_ATLAS.md`, тематический атлас и точные файлы по задаче.
+7. Канонический генератор и C# Harness находятся в `Mod/Tools/`. Версия 0.5.0 содержит station runtime в `Mod/Source/Runtime/StoneWorkshop.cs` и `WorkshopUi.cs`, а её XUI-файлы находятся в `Mod/Config/XUi/` и `Mod/Config/XUi_InGame/`.
+8. `AI/NEW_ACCOUNT_CONTEXT.md` содержит переносимый контекст проекта и способ передать его новому аккаунту. `7dtd_kit/` — read-only справочник базовой игры; используй `README.md`, `FINDINGS.md`, `00_ATLAS.md`, тематический атлас и точные файлы по задаче.
 9. `AI/Archive/` — исторические снимки и руководства; они не заменяют текущие исходники.
 
 ## Единственная актуальная структура исходников
